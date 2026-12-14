@@ -1,0 +1,106 @@
+# Settings for fsm_safmc_swarm, in ROS 2 parameter format (the Python code reads the same file).
+# [TUNE] = starting value, to be adjusted in testing. See plan.md section 12.
+/**:
+  ros__parameters:
+    grid:
+      size_x: 18.0              # m
+      size_y: 18.0
+      resolution: 0.1
+      origin_x: -9.0            # map frame position of the lower-left corner; (-9,-9) = take-off centred
+      origin_y: -9.0
+
+    lidar_map:
+      z_min: 0.3                # m in the map frame; z = 0 is the FCU position at start. Anything that
+      z_max: 0.8                # does not reach z_min is not mapped. [TUNE] flight height is 0.5 m
+      update_range: 8.5         # m, horizontal, from the LiDAR
+      window_s: 0.2             # [TUNE] hits and pass-throughs are collected this long, then applied
+      free_after_windows: 3     # [TUNE] windows of pass-through before an occupied cell is freed (P7)
+      clear_margin: 0.3         # [TUNE] m; a pass this close before the beam's end does not count
+      clear_height_tolerance: 0.1   # [TUNE] m; a pass must be this close to the heights of the hits
+
+    camera:
+      # What the camera sees of the floor at flight height: a wedge, body frame, metres.
+      # PROVISIONAL, waiting for the final calibration. calib_cam.py prints these lines.
+      # From bag_20261215_001555: floor from 0.83 m (0.9 allows for the tape check). far = how far a flat
+      # 18 cm tag is read, not where the picture ends (bag_20261215_003910: all read to 1.5 m, 1.7 m in
+      # a live check, none at 1.94 m and hardly any beyond). Drone still; in flight it may be less.
+      near: 1.1                 # m ahead of the drone: the lens is 0.1 m further forward than the FCU,
+                                # and a whole tag has to be in the picture to be read
+      far: 1.7
+      near_left: 1.22           # picture edges at the near distance
+      near_right: 0.93
+      far_left: 1.80            # and at the far distance
+      far_right: 1.41
+      edge_margin: 0.1          # taken off each side: a marker must be wholly in the picture to be read
+      shrink_percent: 0.0       # [TUNE] for real flights: the area marked, and planned with, is this much
+                                # smaller (pulled in from all four edges). 0 = the wedge as given.
+      flight_height: 0.5        # m
+      height_tolerance: 0.2     # [TUNE] mark only within this of flight height
+      heartbeat_timeout: 0.5    # s without a camera message = camera not running
+      rate_hz: 10.0
+
+    map_node:
+      odom_topic: /Odometry_hf          # FCU pose in the map frame
+      cloud_topic: /cloud_registered    # FAST-LIO's points in the map frame
+      detections_topic: /aruco/detections
+      lidar_in_body: [0.0872, 0.0084, 0.0795]   # m; must match FAST_LIO/config/mid360l_pi.yaml
+      cloud_timeout: 1.0                # [TUNE] s; after this long without a cloud nothing is published
+      odom_timeout: 0.2                 # s
+      drone_id: 1
+      local_rate_hz: 5.0
+      shared_rate_hz: 1.0
+      view_rate_hz: 2.0                 # the Foxglove picture
+
+    explorer_node:
+      odom_topic: /Odometry_hf
+      detections_topic: /aruco/detections
+      goal_topic: /move_base_simple/goal  # EGO-Planner (flight_type 1)
+      yaw_topic: /fsm_safmc/yaw_ref       # traj_server
+      command_topic: /fsm_safmc/command   # std_msgs/String "start" or "stop"
+      update_rate_hz: 10.0
+      yaw_rate_hz: 20.0
+      odom_timeout: 0.5                   # [TUNE] s; longer without odometry = FAULT
+      map_timeout: 1.5                    # [TUNE] s; longer without a map = FAULT
+      camera_timeout: 2.0                 # s without the detector = HOLD (P9)
+      still_speed: 0.1                    # [TUNE] m/s, "hovering still" (also: slow enough to turn round)
+      still_yaw_rate: 5.0                 # [TUNE] deg/s
+      still_time: 2.0                     # s of hovering still before exploring
+
+    exploration:
+      rule: discount            # discount (chosen) | nearest | weighted | ratio
+      lambda: 5.0               # [TUNE] m, distance weight of the discount rule
+      weighted_distance: 0.5    # [TUNE] m2 of gain per m of path, "weighted" rule only
+      hysteresis: 0.25          # [TUNE] switch target only if this much better
+      dwell: 2.0                # [TUNE] s
+      reselect_period: 2.0      # s
+      check_period: 0.2         # s, "is the target still worth going to?"
+      yaw_bins: 16
+      min_gain: 30              # a view must add this many cells; exploration ends when none does
+      candidate_spacing: 0.4    # [TUNE] m
+      candidate_reach: 2.0      # [TUNE] m, a candidate is at most this far from a frontier cell
+      max_candidates: 200
+      path_clearance: 0.35      # [TUNE] m
+      goal_clearance: 0.75      # m, EGO shifts goals closer than about 0.7 m
+      near_obstacle_cost: 3.0   # [TUNE] routes avoid cells inside goal_clearance this strongly
+      reached_distance: 0.3     # m
+      reached_yaw: 10.0         # deg
+      stagnation: 20.0          # [TUNE] s without newly explored cells
+      max_failures: 3
+      blacklist_radius: 0.5     # [TUNE] m
+      waypoint_distance: 3.0    # [TUNE] m along the path
+      waypoint_switch: 1.5      # [TUNE] m remaining when the next one is sent
+      waypoint_advance: 0.5     # [TUNE] m the next one must be further along
+      resend_after: 1.0         # s without movement
+      max_yaw_from_travel: 100.0    # deg
+
+      # Yaw look-ahead while flying (plan.md section 8). false = always face forward.
+      lookahead: true
+      lookahead_step: 0.5       # m
+      lookahead_steps: 6
+      lookahead_period: 0.5     # s
+      beam_width: 8             # [TUNE]
+      heading_step: 20.0        # deg, 11 headings from -100 to +100 of the direction of travel
+      max_turn_per_step: 22.5   # deg, 45 deg/s at 1 m/s
+      heading_smoothing: 1.0    # [TUNE] m, direction of travel is taken toward a point this far on
+      turn_cost: 0.2            # [TUNE] cells per degree turned
+      away_cost: 0.05           # [TUNE] cells per degree away from forward, per step
