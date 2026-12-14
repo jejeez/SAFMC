@@ -45,7 +45,7 @@ Controller::Controller(Parameter_t &param_) : param(param_)
 
 /************* Algorithm0 from the Zhepei Wang, start ***************/
 
-quadrotor_msgs::msg::Px4ctrlDebug Controller::update_alg0(
+quadrotor_msgs::Px4ctrlDebug Controller::update_alg0(
     const Desired_State_t &des,
     const Odom_Data_t &odom,
     const Imu_Data_t &imu,
@@ -313,7 +313,7 @@ void Controller::minimumSingularityFlatWithDrag(const double mass,
 /************* Algorithm0 from Zhepei Wang, end ***************/
 
 /************* Algorithm1 from the Zhepei Wang, start ***************/
-quadrotor_msgs::msg::Px4ctrlDebug Controller::update_alg1(
+quadrotor_msgs::Px4ctrlDebug Controller::update_alg1(
     const Desired_State_t &des,
     const Odom_Data_t &odom,
     const Odom_Data_t &px4_odom,
@@ -1185,10 +1185,10 @@ bool Controller::estimateThrustModel(
       /* Model: thr = thr_scale_compensate * AccurateThrustAccMapping(est_a(2)) */
       /**************************************************************************/
       double thr_fb = AccurateThrustAccMapping(est_a(2), voltage, param);
-      double gamma = 1 / (param.thr_map.rho2 + thr_fb * P * thr_fb);
+      double gamma = 1 / (rho2 + thr_fb * P * thr_fb);
       double K = gamma * P * thr_fb;
       thr_scale_compensate = thr_scale_compensate + K * (thr - thr_fb * thr_scale_compensate);
-      P = (1 - K * thr_fb) * P / param.thr_map.rho2;
+      P = (1 - K * thr_fb) * P / rho2;
       // printf("%6.3f,%6.3f,%6.3f,%6.3f\n", thr_scale_compensate, gamma, K, P);
       // fflush(stdout);
 
@@ -1212,13 +1212,12 @@ bool Controller::estimateThrustModel(
       /***********************************/
       /* Model: est_a(2) = thr2acc * thr */
       /***********************************/
-      const double thr2acc_prev = thr2acc, P_prev = P; // pi2-swarm 2026-12-10: for sample rejection below
       if (!param.thr_map.noisy_imu)
       {
-        double gamma = 1 / (param.thr_map.rho2 + thr * P * thr);
+        double gamma = 1 / (rho2 + thr * P * thr);
         double K = gamma * P * thr;
         thr2acc = thr2acc + K * (est_a(2) - thr * thr2acc);
-        P = (1 - K * thr) * P / param.thr_map.rho2;
+        P = (1 - K * thr) * P / rho2;
         //printf("%6.3f,%6.3f,%6.3f,%6.3f\n", thr2acc, gamma, K, P);
         //fflush(stdout);
       }
@@ -1229,17 +1228,13 @@ bool Controller::estimateThrustModel(
         // printf("%6.3f,%6.3f,%6.3f,%6.3f\n", thr2acc, K, est_v(2), debug.des_v_z);
         // fflush(stdout);
       }
-      // pi2-swarm 2026-12-10: an update that would leave 0.1-0.8 is a bad sample (vibration / ground
-      // release): drop it and keep the previous estimate, instead of clamping thr2acc to the limit
-      // (which made px4ctrl command thrust for hover 0.8 = a jump).
-      const double hover_new = param.gra / thr2acc;
-      if (hover_new > 0.8 || hover_new < 0.1)
-      {
-        ROS_ERROR_THROTTLE(0.5, "Estimated hover_percentage %.3f outside 0.1-0.8: sample rejected (accel vibration?)", hover_new);
-        thr2acc = thr2acc_prev;
-        P = P_prev;
-      }
       const double hover_percentage = param.gra / thr2acc;
+      if (hover_percentage > 0.8 || hover_percentage < 0.1)
+      {
+        ROS_ERROR("Estimated hover_percentage >0.8 or <0.1! Perhaps the accel vibration is too high!");
+        thr2acc = hover_percentage > 0.8 ? param.gra / 0.8 : thr2acc;
+        thr2acc = hover_percentage < 0.1 ? param.gra / 0.1 : thr2acc;
+      }
       debug.hover_percentage = hover_percentage; // debug
       if (param.thr_map.print_val)
       {
@@ -1254,19 +1249,11 @@ bool Controller::estimateThrustModel(
   return false;
 }
 
-static constexpr double THR_PRIOR_SAMPLES = 200.0; // prior weight of thrust_model/hover_percentage, in samples
-
 void Controller::resetThrustMapping(void)
 {
   thr2acc = param.gra / param.thr_map.hover_percentage;
   thr_scale_compensate = 1.0;
-  // pi2-swarm 2026-12-10: upstream P = 1e6 threw the configured hover_percentage away at every
-  // takeoff, so the first few post-lift-off accel samples (release jolt + vibration) set the estimate
-  // alone; it left 0.1-0.8, got clamped, and thrust sp jumped 0.30 -> 0.55 (log9: vz 1.18 m/s).
-  // Start from the configured value weighted like ~200 samples (~1 s at the control rate):
-  // RLS P ~ 1/(sum of thr^2), thr ~ hover_percentage.
-  const double hov = param.thr_map.hover_percentage;
-  P = 1.0 / (THR_PRIOR_SAMPLES * hov * hov);
+  P = 1e6;
 }
 void Controller::resetESO()
 {

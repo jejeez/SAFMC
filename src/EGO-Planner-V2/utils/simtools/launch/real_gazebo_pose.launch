@@ -1,0 +1,18 @@
+<launch>
+    <arg name="odom_topic" value="/iris_0/mavros/local_position/odom" />
+
+    <node pkg="simtools" type="real_gazebo_pose" name="real_gazebo_pose" output="screen">
+        <param name="uav_name" value="iris"/>
+        <param name="uav_num" value="1"/>      
+    </node>
+
+    <!-- <node pkg="odom_visualization" name="odom_visualization" type="odom_visualization" output="screen">
+        <remap from="~odom" to="$(arg odom_topic)"/>
+        <param name="color/a" value="1.0"/>    
+        <param name="color/r" value="1.0"/>        
+        <param name="color/g" value="0.0"/>        
+        <param name="color/b" value="0.5"/>       
+        <param name="covariance_scale" value="100.0"/>       
+        <param name="robot_scale" value="1.0"/>
+    </node> -->
+</launch>

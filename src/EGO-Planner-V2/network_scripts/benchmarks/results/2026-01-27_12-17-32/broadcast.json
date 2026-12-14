@@ -1,0 +1,30 @@
+{
+  "test": "broadcast",
+  "timestamp": "2026-01-27T12:28:34+08:00",
+  "config": {
+    "packets_sent": 1000,
+    "send_interval_seconds": 0.01,
+    "broadcast_ip": "192.168.200.255",
+    "port": 8888,
+    "send_duration_seconds": 519.34,
+    "thresholds": {
+      "good_pct": 99,
+      "warn_pct": 95,
+      "fail_pct": 90
+    }
+  },
+  "overall_status": "CRITICAL",
+  "average_delivery_pct": 1.80,
+  "results": {
+    "Alice": {
+      "ip": "192.168.200.1",
+      "packets_sent": 1000,
+      "packets_received": 18,
+      "delivery_pct": 1.80,
+      "loss_pct": 98.20,
+      "duplicates": 0,
+      "sequence_gaps": 0,
+      "status": "CRITICAL"
+    }
+  }
+}

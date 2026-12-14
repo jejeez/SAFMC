@@ -1,0 +1,158 @@
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+  - Class: rviz/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz/Grid
+      Name: Grid
+      Plane Cell Count: 50
+      Reference Frame: world
+      Value: true
+
+    # ========== DRONE 0 - RED ==========
+    - Class: rviz/Marker
+      Name: Drone0_Robot
+      Marker Topic: /gcs_odom_vis_drone_0/robot
+      Value: true
+    - Class: rviz/Path
+      Name: Drone0_Path
+      Topic: /gcs_odom_vis_drone_0/path
+      Color: 255; 0; 0
+      Value: true
+
+    # ========== DRONE 1 - GREEN ==========
+    - Class: rviz/Marker
+      Name: Drone1_Robot
+      Marker Topic: /gcs_odom_vis_drone_1/robot
+      Value: true
+    - Class: rviz/Path
+      Name: Drone1_Path
+      Topic: /gcs_odom_vis_drone_1/path
+      Color: 0; 255; 0
+      Value: true
+
+    # ========== DRONE 2 - BLUE ==========
+    - Class: rviz/Marker
+      Name: Drone2_Robot
+      Marker Topic: /gcs_odom_vis_drone_2/robot
+      Value: true
+    - Class: rviz/Path
+      Name: Drone2_Path
+      Topic: /gcs_odom_vis_drone_2/path
+      Color: 0; 0; 255
+      Value: true
+
+    # ========== DRONE 3 - YELLOW ==========
+    - Class: rviz/Marker
+      Name: Drone3_Robot
+      Marker Topic: /gcs_odom_vis_drone_3/robot
+      Value: true
+    - Class: rviz/Path
+      Name: Drone3_Path
+      Topic: /gcs_odom_vis_drone_3/path
+      Color: 255; 255; 0
+      Value: true
+
+    # ========== DRONE 4 - MAGENTA ==========
+    - Class: rviz/Marker
+      Name: Drone4_Robot
+      Marker Topic: /gcs_odom_vis_drone_4/robot
+      Value: true
+    - Class: rviz/Path
+      Name: Drone4_Path
+      Topic: /gcs_odom_vis_drone_4/path
+      Color: 255; 0; 255
+      Value: true
+
+    # ========== DRONE 5 - CYAN ==========
+    - Class: rviz/Marker
+      Name: Drone5_Robot
+      Marker Topic: /gcs_odom_vis_drone_5/robot
+      Value: true
+    - Class: rviz/Path
+      Name: Drone5_Path
+      Topic: /gcs_odom_vis_drone_5/path
+      Color: 0; 255; 255
+      Value: true
+
+    # ========== SWARM TRAJECTORIES ==========
+    - Class: rviz/MarkerArray
+      Name: SwarmTrajectories
+      Marker Topic: /swarm_trajectories
+      Value: true
+
+    # ========== ACCUMULATED GRIDS (optional) ==========
+    - Class: rviz/PointCloud2
+      Name: Drone0_Grid
+      Topic: /drone_0/grid_accumulated
+      Color: 255; 100; 100
+      Size (m): 0.3
+      Value: false
+    - Class: rviz/PointCloud2
+      Name: Drone1_Grid
+      Topic: /drone_1/grid_accumulated
+      Color: 100; 255; 100
+      Size (m): 0.3
+      Value: false
+    - Class: rviz/PointCloud2
+      Name: Drone2_Grid
+      Topic: /drone_2/grid_accumulated
+      Color: 100; 100; 255
+      Size (m): 0.3
+      Value: false
+    - Class: rviz/PointCloud2
+      Name: Drone3_Grid
+      Topic: /drone_3/grid_accumulated
+      Color: 255; 255; 100
+      Size (m): 0.3
+      Value: false
+    - Class: rviz/PointCloud2
+      Name: Drone4_Grid
+      Topic: /drone_4/grid_accumulated
+      Color: 255; 100; 255
+      Size (m): 0.3
+      Value: false
+    - Class: rviz/PointCloud2
+      Name: Drone5_Grid
+      Topic: /drone_5/grid_accumulated
+      Color: 100; 255; 255
+      Size (m): 0.3
+      Value: false
+
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: world
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+    - Class: rviz/FocusCamera
+    - Class: rviz/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 30
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.5
+      Target Frame: world
+      Yaw: 0.5
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Height: 800
+  Width: 1200
+  X: 100
+  Y: 100

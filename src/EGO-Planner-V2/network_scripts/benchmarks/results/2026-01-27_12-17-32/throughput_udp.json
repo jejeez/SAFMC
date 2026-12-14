@@ -1,0 +1,71 @@
+{
+  "test": "throughput_udp",
+  "timestamp": "2026-01-27T12:19:20+08:00",
+  "config": {
+    "duration_seconds": 10,
+    "bandwidths_tested": [
+  "1M",
+  "5M",
+  "10M",
+  "20M",
+  "50M"
+],
+    "thresholds": {
+      "good_mbps": 10,
+      "warn_mbps": 5,
+      "fail_mbps": 1
+    }
+  },
+  "overall_status": "HEALTHY",
+  "results": {
+    "Alice": {
+      "ip": "192.168.200.1",
+      "max_throughput_mbps": 15.73,
+      "saturation_bandwidth": "1M",
+      "best_loss_pct": 0,
+      "status": "HEALTHY",
+      "bandwidth_tests": [
+        {
+          "target_bandwidth": "1M",
+          "achieved_mbps": 1.00,
+          "packets_sent": 864,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.6601787631034682
+        },
+        {
+          "target_bandwidth": "5M",
+          "achieved_mbps": 4.99,
+          "packets_sent": 4316,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.21868814399922548
+        },
+        {
+          "target_bandwidth": "10M",
+          "achieved_mbps": 9.99,
+          "packets_sent": 8632,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 1.2725055473367302
+        },
+        {
+          "target_bandwidth": "20M",
+          "achieved_mbps": 15.52,
+          "packets_sent": 13399,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.6410537752180012
+        },
+        {
+          "target_bandwidth": "50M",
+          "achieved_mbps": 15.73,
+          "packets_sent": 13586,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.5047724969436121
+        }
+      ]
+    }
+  }
+}

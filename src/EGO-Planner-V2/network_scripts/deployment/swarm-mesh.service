@@ -1,0 +1,40 @@
+# =============================================================================
+# EGO-Planner-V2 Swarm Mesh Service Template
+# Do NOT install this file directly. Run install_mesh_service.sh to deploy it,
+# which replaces @@EGO_PATH@@ with the correct absolute path.
+# =============================================================================
+
+[Unit]
+Description=EGO-Planner-V2 Swarm Mesh Network (batman-adv)
+After=network.target NetworkManager.service
+Wants=network.target
+# Guard: won't start if local_config.conf is missing (no identity configured)
+ConditionPathExists=@@EGO_PATH@@/network_scripts/configs/local_config.conf
+# Retry limit for Restart= below: at most 3 starts in 60s. These belong in [Unit];
+# systemd 245 ignores StartLimitIntervalSec in [Service].
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@@EGO_PATH@@/network_scripts/core
+ExecStart=@@EGO_PATH@@/network_scripts/core/network_controller.sh mesh
+# After mesh is up, ask chrony for fresh samples, then step the clock rather
+# than waiting for its normal poll interval. || true keeps a missing chrony or
+# unavailable source from failing the mesh service itself.
+# chronyc online first: NetworkManager's chrony hook marks the mesh servers offline
+# at boot (bat0 has no route yet, and NM never sees bat0 come up), and a burst on an
+# offline source polls 4 times then drops it again, leaving the drone free-running.
+ExecStartPost=/bin/bash -c 'sleep 2; chronyc online 192.168.200.0/24 || true; chronyc burst 4/4 || true; sleep 5; chronyc makestep || true'
+ExecStop=@@EGO_PATH@@/network_scripts/core/network_controller.sh stop
+
+# Retry up to 3x (5s apart) if WiFi hardware isn't ready yet at boot
+Restart=on-failure
+RestartSec=5
+
+StandardOutput=append:/tmp/mesh_activation.log
+StandardError=append:/tmp/mesh_activation.log
+
+[Install]
+WantedBy=multi-user.target

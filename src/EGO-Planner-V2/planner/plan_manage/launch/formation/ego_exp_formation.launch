@@ -1,0 +1,15 @@
+<launch>
+    <!-- Formation flight: the normal real-flight stack (ego_exp_mesh.launch, unchanged) plus the
+         formation settings in formation_param.xml. Flying without formation is the same command
+         with ego_exp_mesh.launch instead of this file.
+           roslaunch ego_planner ego_exp_formation.launch drone_id:=<id> -->
+    <arg name="drone_id" default="0"/>
+
+    <include file="$(find ego_planner)/launch/ego_exp_mesh.launch">
+        <arg name="drone_id" value="$(arg drone_id)"/>
+    </include>
+
+    <include file="$(find ego_planner)/launch/formation/formation_param.xml">
+        <arg name="drone_id" value="$(arg drone_id)"/>
+    </include>
+</launch>

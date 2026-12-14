@@ -1,0 +1,140 @@
+<launch>
+    <!-- ============================================== -->
+    <!-- EGO-Planner-V2 Ground Control Station          -->
+    <!-- Receives trajectory broadcasts from all drones -->
+    <!-- Does NOT run ego_planner (monitoring only)     -->
+    <!-- Usage: roslaunch ego_planner gcs_mesh.launch   -->
+    <!-- ============================================== -->
+
+    <!-- GCS Configuration -->
+    <arg name="gcs_drone_id" default="999"/>
+    <arg name="mesh_broadcast_ip" default="192.168.200.255"/>
+    <arg name="use_unicast" default="true"/>
+    <arg name="peer_count" default="6"/>
+    <arg name="peer_ip_0" default="192.168.200.1"/>
+    <arg name="peer_ip_1" default="192.168.200.2"/>
+    <arg name="peer_ip_2" default="192.168.200.3"/>
+    <arg name="peer_ip_3" default="192.168.200.4"/>
+    <arg name="peer_ip_4" default="192.168.200.5"/>
+    <arg name="peer_ip_5" default="192.168.200.6"/>
+
+    <!-- UDP Bridge to receive all drone trajectories -->
+    <include file="$(find swarm_bridge)/launch/bridge_udp.launch">
+        <arg name="drone_id" value="$(arg gcs_drone_id)"/>
+        <arg name="broadcast_ip" value="$(arg mesh_broadcast_ip)"/>
+        <arg name="use_unicast" value="$(arg use_unicast)"/>
+        <arg name="peer_count" value="$(arg peer_count)"/>
+        <arg name="peer_ip_0" value="$(arg peer_ip_0)"/>
+        <arg name="peer_ip_1" value="$(arg peer_ip_1)"/>
+        <arg name="peer_ip_2" value="$(arg peer_ip_2)"/>
+        <arg name="peer_ip_3" value="$(arg peer_ip_3)"/>
+        <arg name="peer_ip_4" value="$(arg peer_ip_4)"/>
+        <arg name="peer_ip_5" value="$(arg peer_ip_5)"/>
+    </include>
+
+    <!-- RViz Visualization with GCS-specific config -->
+    <node name="rviz" pkg="rviz" type="rviz"
+          args="-d $(find ego_planner)/launch/mesh/gcs_mesh.rviz"
+          required="false" output="screen"/>
+
+    <!-- Odom Splitter: splits /others_odom into per-drone topics -->
+    <node pkg="swarm_bridge" name="odom_splitter" type="odom_splitter.py" output="screen">
+        <param name="max_drones" value="6"/>
+    </node>
+
+    <!-- Odom Visualization for drone 0 (Drone 0) - RED -->
+    <node pkg="odom_visualization" name="gcs_odom_vis_drone_0"
+          type="odom_visualization" output="screen">
+        <remap from="~odom" to="/drone_0/odom_gcs"/>
+        <param name="color/a" value="1.0"/>
+        <param name="color/r" value="1.0"/>
+        <param name="color/g" value="0.0"/>
+        <param name="color/b" value="0.0"/>
+        <param name="covariance_scale" value="100.0"/>
+        <param name="robot_scale" value="0.5"/>
+        <param name="tf45" value="false"/>
+        <param name="drone_id" value="0"/>
+    </node>
+
+    <!-- Odom Visualization for drone 1 (Drone 1) - GREEN -->
+    <node pkg="odom_visualization" name="gcs_odom_vis_drone_1"
+          type="odom_visualization" output="screen">
+        <remap from="~odom" to="/drone_1/odom_gcs"/>
+        <param name="color/a" value="1.0"/>
+        <param name="color/r" value="0.0"/>
+        <param name="color/g" value="1.0"/>
+        <param name="color/b" value="0.0"/>
+        <param name="covariance_scale" value="100.0"/>
+        <param name="robot_scale" value="0.5"/>
+        <param name="tf45" value="false"/>
+        <param name="drone_id" value="1"/>
+    </node>
+
+    <!-- Odom Visualization for drone 2 (Drone 2) - BLUE -->
+    <node pkg="odom_visualization" name="gcs_odom_vis_drone_2"
+          type="odom_visualization" output="screen">
+        <remap from="~odom" to="/drone_2/odom_gcs"/>
+        <param name="color/a" value="1.0"/>
+        <param name="color/r" value="0.0"/>
+        <param name="color/g" value="0.0"/>
+        <param name="color/b" value="1.0"/>
+        <param name="covariance_scale" value="100.0"/>
+        <param name="robot_scale" value="0.5"/>
+        <param name="tf45" value="false"/>
+        <param name="drone_id" value="2"/>
+    </node>
+
+    <!-- Odom Visualization for drone 3 (Drone 3) - YELLOW -->
+    <node pkg="odom_visualization" name="gcs_odom_vis_drone_3"
+          type="odom_visualization" output="screen">
+        <remap from="~odom" to="/drone_3/odom_gcs"/>
+        <param name="color/a" value="1.0"/>
+        <param name="color/r" value="1.0"/>
+        <param name="color/g" value="1.0"/>
+        <param name="color/b" value="0.0"/>
+        <param name="covariance_scale" value="100.0"/>
+        <param name="robot_scale" value="0.5"/>
+        <param name="tf45" value="false"/>
+        <param name="drone_id" value="3"/>
+    </node>
+
+    <!-- Odom Visualization for drone 4 (Drone 4) - MAGENTA -->
+    <node pkg="odom_visualization" name="gcs_odom_vis_drone_4"
+          type="odom_visualization" output="screen">
+        <remap from="~odom" to="/drone_4/odom_gcs"/>
+        <param name="color/a" value="1.0"/>
+        <param name="color/r" value="1.0"/>
+        <param name="color/g" value="0.0"/>
+        <param name="color/b" value="1.0"/>
+        <param name="covariance_scale" value="100.0"/>
+        <param name="robot_scale" value="0.5"/>
+        <param name="tf45" value="false"/>
+        <param name="drone_id" value="4"/>
+    </node>
+
+    <!-- Odom Visualization for drone 5 (Drone 5) - CYAN -->
+    <node pkg="odom_visualization" name="gcs_odom_vis_drone_5"
+          type="odom_visualization" output="screen">
+        <remap from="~odom" to="/drone_5/odom_gcs"/>
+        <param name="color/a" value="1.0"/>
+        <param name="color/r" value="0.0"/>
+        <param name="color/g" value="1.0"/>
+        <param name="color/b" value="1.0"/>
+        <param name="covariance_scale" value="100.0"/>
+        <param name="robot_scale" value="0.5"/>
+        <param name="tf45" value="false"/>
+        <param name="drone_id" value="5"/>
+    </node>
+
+    <!-- Trajectory Visualizer - shows full trajectory paths in RViz -->
+    <node pkg="swarm_bridge" name="traj_visualizer" type="traj_visualizer.py" output="screen"/>
+
+    <!-- Note: The GCS receives trajectory data via:
+         - /broadcast_traj_to_planner (MINCOTraj from all drones)
+         - /others_odom (Odometry from traj2odom, predicted from trajectories)
+
+         Drone colors: Drone 0=Red, Drone 1=Green, Drone 2=Blue,
+         Drone 3=Yellow, Drone 4=Magenta, Drone 5=Cyan
+    -->
+
+</launch>

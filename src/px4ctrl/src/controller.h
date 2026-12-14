@@ -5,8 +5,8 @@
 #ifndef __CONTROLLER_H
 #define __CONTROLLER_H
 
-#include <mavros_msgs/msg/attitude_target.hpp>
-#include <quadrotor_msgs/msg/px4ctrl_debug.hpp>
+#include <mavros_msgs/AttitudeTarget.h>
+#include <quadrotor_msgs/Px4ctrlDebug.h>
 #include <queue>
 
 #include "input.h"
@@ -66,7 +66,7 @@ public:
 	ros::Time last_ctrl_timestamp_{ros::Time(0)};
 	Eigen::Vector3d last_bodyrate_{Eigen::Vector3d(0, 0, 0)};
 
-	quadrotor_msgs::msg::Px4ctrlDebug debug; //debug
+	quadrotor_msgs::Px4ctrlDebug debug; //debug
 
 	// Thrust-accel mapping params
 	double thr_scale_compensate;
@@ -93,7 +93,7 @@ public:
 	void resetESO();
 
 	/* Algorithm0 from  Zhepei Wang*/
-	quadrotor_msgs::msg::Px4ctrlDebug update_alg0(
+	quadrotor_msgs::Px4ctrlDebug update_alg0(
 		const Desired_State_t &des,
 		const Odom_Data_t &odom,
 		const Imu_Data_t &imu,
@@ -132,7 +132,7 @@ public:
 										double &thrust) const;
 
 	/* Algorithm1 from  Zhepei Wang*/
-	quadrotor_msgs::msg::Px4ctrlDebug update_alg1(
+	quadrotor_msgs::Px4ctrlDebug update_alg1(
 		const Desired_State_t &des,
 		const Odom_Data_t &odom,
 		const Odom_Data_t &px4_odom,

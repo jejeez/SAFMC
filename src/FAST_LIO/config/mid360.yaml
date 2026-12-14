@@ -1,50 +1,181 @@
-/**:
-    ros__parameters:
-        feature_extract_enable: false
-        point_filter_num: 3
-        max_iteration: 3
-        filter_size_surf: 0.5
-        filter_size_map: 0.5
-        cube_side_length: 1000.0
-        runtime_pos_log_enable: false
-        map_file_path: "./test.pcd"
+common:
+    lid_topic:  "/livox/lidar"
+    imu_topic:  "/livox/imu"
+    time_sync_en: false         # ONLY turn on when external time synchronization is really not possible
+    time_offset_lidar_to_imu: 0.0 # Time offset between lidar and IMU calibrated by other algorithms, e.g. LI-Init (can be found in README).
+                                  # This param will take effect no matter what time_sync_en is. So if the time offset is not known exactly, please set as 0.0
 
-        common:
-            lid_topic:  "/livox/lidar"
-            imu_topic:  "/livox/imu"
-            time_sync_en: false         # ONLY turn on when external time synchronization is really not possible
-            time_offset_lidar_to_imu: 0.0 # Time offset between lidar and IMU calibrated by other algorithms, e.g. LI-Init (can be found in README).
-                                        # This param will take effect no matter what time_sync_en is. So if the time offset is not known exactly, please set as 0.0
+map_file_path: "prior_map/scans_icg_maze_A.pcd"  # maze A, scanned 2026-10-19 on drone4
 
-        preprocess:
-            lidar_type: 1                # 1 for Livox serials LiDAR, 2 for Velodyne LiDAR, 3 for ouster LiDAR, 4 for any other pointcloud input
-            scan_line:  4
-            blind: 0.5
-            timestamp_unit: 3
-            scan_rate: 10
+preprocess:
+    lidar_type: 1                # 1 for Livox serials LiDAR, 2 for Velodyne LiDAR, 3 for ouster LiDAR, 
+    scan_line: 4
+    blind: 0.5
 
-        mapping:
-            acc_cov: 0.1
-            gyr_cov: 0.1
-            b_acc_cov: 0.0001
-            b_gyr_cov: 0.0001
-            fov_degree:    360.0
-            det_range:     100.0
-            extrinsic_est_en:  true      # true: enable the online estimation of IMU-LiDAR extrinsic
-            extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
-            extrinsic_R: [ 1., 0., 0.,
-                            0., 1., 0.,
-                            0., 0., 1.]
+mapping:
+    acc_cov: 0.1
+    gyr_cov: 0.1
+    b_acc_cov: 0.0001
+    b_gyr_cov: 0.0001
+    fov_degree:    360
+    det_range:     100.0
+    extrinsic_est_en:  false      # true: enable the online estimation of IMU-LiDAR extrinsic
+    extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
+    extrinsic_R: [ 1, 0, 0,
+                   0, 1, 0,
+                   0, 0, 1]
+    # Extrinsic from LiDAR IMU to FCU IMU (for transforming output to FCU local frame)
+    # This compensates for non-horizontal LiDAR mounting
+    # NOTE: These params are corrected from LiDAR→FCU calibration by compensating LiDAR→LiDAR_IMU offset
+    transform_to_fcu_frame: true  # Enable transformation to FCU frame
+    extrinsic_T_fcu: [ 0.084064, 0.032198, 0.034438 ]  # Translation from LiDAR IMU to FCU IMU (compensated)
+    extrinsic_R_fcu: [ 0.951438, -0.025704, 0.306765,
+                       0.021907, 0.999635, 0.015814,
+                       -0.307059, -0.008326, 0.951654 ]
 
-        publish:
-            path_en: true                # true: publish Path
-            effect_map_en: false         # true: publish Effects
-            map_en: true                 # true: publish Map cloud
-            scan_publish_en:  true       # false: close all the point cloud output
-            dense_publish_en: false      # false: low down the points number in a global-frame point clouds scan.
-            scan_bodyframe_pub_en: true  # true: output the point cloud scans in IMU-body-frame
+    # Publish odometry and registered clouds in FCU gravity world frame
+    # initialized to the FIRST FCU pose (i.e. first pose becomes identity).
+    output_fcu_origin_odom: true
+    fcu_world_frame_id: "map"
 
-        pcd_save:
-            pcd_save_en: true
-            interval: -1                 # how many LiDAR frames saved in each pcd file; 
-                                        # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
+publish:
+    path_en:  true
+    scan_publish_en:  true       # false: close all the point cloud output
+    dense_publish_en: true       # false: low down the points number in a global-frame point clouds scan.
+    scan_bodyframe_pub_en: false  # true: output the point cloud scans in IMU-body-frame
+    fixed_odom_covariance_en: true
+    fixed_pose_covariance_diag:  [0.1, 0.1, 0.1, 0.2, 0.2, 0.2]  #[0.05, 0.05, 0.05, 0.02, 0.02, 0.02]    # [x, y, z, roll, pitch, yaw]
+    fixed_twist_covariance_diag: [0.10, 0.10, 0.10, 0.05, 0.05, 0.05]   # [vx, vy, vz, wx, wy, wz]
+    hf_odom_en: true             # 200 Hz IMU-propagated odometry on /Odometry_hf (fr-lio style
+                                 # forward propagation from the 100 Hz EKF-corrected anchor).
+                                 # /Odometry and /mavros/odometry/out are unaffected.
+    hf_max_dt: 0.5               # (s) max single propagation step. Propagation is chained per IMU
+                                 # sample, so scan stalls are bridged sample-by-sample; a gap between
+                                 # IMU samples larger than this holds the state instead of integrating
+                                 # one giant step.
+    hf_max_dr_s: 1.0             # (s) TOTAL dead-reckoning cap since the last real scan update:
+                                 # beyond this /Odometry_hf stops publishing so downstream odom
+                                 # timeouts (px4ctrl failsafe) fire instead of following IMU-only
+                                 # drift. Auto-resumes when scans return. Must be > hf_max_dt.
+
+runtime_pos_log_enable: false     # Enable detailed timing and performance logging
+
+pcd_save:
+    pcd_save_en: false
+    interval: -1                 # how many LiDAR frames saved in each pcd file; 
+                                 # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
+
+initialization:
+    init_time_s: 0.5            # Initialization / prior-map relocalization window (seconds).
+                                 # This is TIME-based, so the accumulated point count is independent of
+                                 # publish rate (Livox point rate is fixed): 0.5s ~= 50 frames @ 100Hz,
+                                 # ~= 5 frames @ 10Hz, and a similar TOTAL point count either way.
+                                 # For BBS global relocalization, longer = denser query = better recall,
+                                 # at the cost of a longer startup delay before the pose is locked.
+
+prior_map:
+    use_prior_map: true
+    initial_guess_xy: [0.0, 0.0]   # Prior-map ICP initial translation [x, y]; z is fixed to 0 and rotation starts from identity. Example guesses to copy: [0.0, 0.0], [-3.0, 1.5], [-3.0, -1.5]
+    # Coarse/fine registration now runs on small_gicp (multithreaded GICP,
+    # vendored in third_party/small_gicp). Same knobs and the same fitness
+    # semantics (mean squared nearest-neighbor distance) as the old PCL
+    # ICP/GICP, so previously tuned thresholds carry over unchanged.
+    icp_max_iterations: 80
+    icp_max_corr_dist: 2.0
+    icp_fitness_thresh: 1.1
+    icp_min_points: 2000
+    voxel_leaf: 0.4
+    icp_fine_max_iterations: 120
+    icp_fine_max_corr_dist: 0.8
+    voxel_leaf_fine: 0.2
+    align_max_hz: 2.0           # cap relocalization attempts at this WALL-clock rate, timed from the
+                                # END of the previous attempt. An attempt (BBS + KISS-Matcher, ~1-2 s)
+                                # costs far more than the lidar frame that triggered it, so running
+                                # them back-to-back makes the node fall behind real time and the scans
+                                # it retries on go stale. A new attempt also waits (up to 5 s) until
+                                # the queued scans are drained, so it always runs on current data.
+                                # <= 0 disables the throttle (attempt on every frame).
+    # --- Still re-level while relocalization is pending ---
+    # Until the prior-map lock there are no lidar updates, so the filter free-runs on the
+    # IMU and its velocity/tilt error grows with the square of the wait (metres per second
+    # within half a minute). Whenever the IMU says the drone is still, velocity is zeroed,
+    # roll/pitch is levelled onto gravity and the covariance is reset to the cold-start
+    # value, so windows stay sharp and a lock hands over like a normal startup.
+    # Thresholds sized for "sitting on the ground/table, motors off".
+    still_relevel_enable: true
+    still_window_s: 0.5           # stillness must hold this long (s)
+    still_gyr_thresh: 0.05        # max |gyro - bias| in the window (rad/s, ~3 deg/s)
+    still_acc_std_thresh: 0.1     # max specific-force std in the window (m/s^2)
+    still_restart_tilt_deg: 0.5   # a re-level correcting more tilt than this (deg)
+    still_restart_vel: 0.05       # ...or more velocity than this (m/s) drops the current scan
+                                  # window: its points were placed with the drifted state
+    still_warn_after_s: 3.0       # warn when the drone has not been still this long (s)
+    reloc_log_enable: true        # write Log/reloc_<date>_<time>.jsonl (+ Log/reloc_latest.jsonl): one
+                                  # record per relocalization attempt/window/big re-level, 1 Hz while
+                                  # pending, and tracking quality after the lock -- for offline analysis
+
+    # --- KISS-Matcher 6-DoF global fallback (needs the kiss_matcher package at
+    # build time; see CMakeLists.txt — without it these are read but inert) ---
+    # BBS stays the primary coarse localizer. KISS-Matcher runs at most once per
+    # frozen scan window, and only after BBS has failed (no mode above
+    # bbs_min_score, or a whole previous attempt failed): full-6DoF scan-to-map
+    # registration that survives what breaks the 2D projection (takeoff floor
+    # differs from the map z-band, slopes). Its pose enters the same coarse/fine
+    # GICP + fitness gate + 3D ambiguity veto as the BBS modes.
+    km_fallback_enable: true
+    km_voxel: 0.3               # KISS-Matcher voxel size (m, min 0.005); its internal noise bounds
+                                # and feature radii all scale with this. 0.3 suits room-scale indoor.
+    km_min_inliers: 5           # reject the KM pose below this many final inliers
+                                # (upstream guidance: 5; raise for a more conservative gate)
+    km_use_quatro: true         # scan and map are both gravity-aligned -> yaw-dominant rotation,
+                                # so Quatro mode is faster and rotation-degeneracy-robust.
+                                # Set false if the prior map is NOT gravity-aligned.
+    multi_seed_enable: true
+    seed_xy_range: 1.0
+    seed_xy_step: 0.5
+    seed_yaw_range_deg: 10.0
+    seed_yaw_step_deg: 10.0
+    seed_top_k: 5
+
+    # --- Global relocalization via 2D Branch-and-Bound (start ANYWHERE in the map) ---
+    # When use_bbs=true, the local seed grid above (initial_guess_xy + seed_*) is
+    # ignored: a 2D multi-resolution branch-and-bound search over (x, y, yaw) finds
+    # the global pose of the frozen init scan against the prior map, then feeds it to
+    # the same coarse/fine ICP + fitness gate. The drone can take off anywhere inside
+    # the pre-scanned room. Exploits gravity alignment (only x,y,yaw,~z unknown).
+    use_bbs: true
+    bbs_resolution: 0.10        # 2D grid cell size (m). Smaller = more accurate seed, more memory/time.
+    bbs_coarse_cells: 5         # stage-A coarse cell = this many fine cells (5 x 0.10m = 0.5m).
+                                # Larger = faster, coarser first-pass screening.
+    bbs_stage_a_yaw_step_deg: 2.5  # stage-A yaw step (deg). Smaller = better recall, slower search.
+    bbs_stage_a_points: 220     # query decimation target for stage A (search cost is linear in this).
+    bbs_top_m: 20000            # stage-A survivors fully refined in stage B. Wide on purpose: coarse
+                                # scores saturate over dense structure and can outrank a thin-coverage
+                                # true pose by thousands of places.
+    bbs_blur_sigma: 1.0         # likelihood falloff (cells) so the query tolerates discretization.
+                                # Larger = more tolerant but flatter score landscape (worse
+                                # discrimination + slower search in cluttered maps).
+    bbs_z_min: 0.3              # z-band lower bound (m) in the gravity frame, RELATIVE TO SENSOR/TAKEOFF.
+    bbs_z_max: 2.5              # z-band upper bound (m). Keep walls, drop floor (~0) and ceiling.
+                                # IMPORTANT: assumes the drone takes off near the same floor level the
+                                # map was built from. Tune to your room height; this is the key knob.
+    bbs_min_score: 0.55         # accept if normalized score (avg query-point hit likelihood) >= this.
+    bbs_score_margin: 0.10      # if best mode does NOT beat the 2nd by this, the 2D view is ambiguous;
+                                # instead of rejecting, ALL top_k modes are handed to the 3D ICP, which
+                                # disambiguates using full geometry the 2D grid discarded (informational).
+    bbs_nms_radius: 1.0         # min separation (m) between distinct modes / 3D rival candidates.
+    bbs_top_k: 3                # number of distinct global BBS modes refined by the 3D ICP.
+    bbs_yaw_nms_deg: 30.0       # headings within this count as the SAME mode; beyond it a same-(x,y)
+                                # pose is a separate hypothesis (catches rotationally symmetric rooms).
+    bbs_3d_ambig_ratio: 1.5     # 3D safety: a distinct rival pose must be > this x WORSE in ICP fitness
+                                # than the winner, else the scene is truly ambiguous and the lock is refused.
+    bbs_3d_ambig_abs_margin: 0.01 # ...and at least this much worse in absolute fitness (m^2), so the
+                                # test still bites when the winner's fitness is near zero.
+    bbs_refresh_after_fails: 3  # after this many failed/ambiguous attempts, re-accumulate a FRESH scan
+                                # window (the frozen scan never changes otherwise). Lets you rotate/move
+                                # the drone during init to break ambiguity. 0 = never refresh.
+    bbs_crop_min_pts_m2: 3      # crop the search grid to the bbox of 1m cells holding >= this many
+                                # z-band map points (stray points through windows otherwise inflate
+                                # the grid and slow the search several-fold). 0 = no crop.
+    bbs_max_query_points: 1200  # cap on projected query points fed to B&B. Search cost is linear
+                                # in this; ~1000 points is plenty for a 2D seed (ICP refines after).

@@ -45,9 +45,6 @@ void PX4CtrlFSM::process()
 	Desired_State_t des(odom_data);
 	bool rotor_low_speed_during_land = false;
 
-	// STEP0: offboard-loss latch (may switch state to MANUAL_CTRL and stop the setpoint stream)
-	check_offboard_latch(now_time);
-
 	// STEP1: state machine runs
 	switch (state)
 	{
@@ -55,26 +52,8 @@ void PX4CtrlFSM::process()
 	{
 
 		//ROS_INFO_THROTTLE(1.0, "MANUAL_CTRL");
-		if (rc_data.enter_hover_mode && offb_latch.latched) // CH16 low->high after a latch
+		if (rc_data.enter_hover_mode) // Try to jump to AUTO_HOVER
 		{
-			// Resume the setpoint stream (holding the current position) and enter AUTO_HOVER
-			// REENGAGE_DELAY_S later: PX4 only accepts OFFBOARD while setpoints are arriving.
-			offb_latch.latched = false;
-			offb_latch.reengage_pending = true;
-			offb_latch.reengage_at = now_time + ros::Duration(OffboardLatch_t::REENGAGE_DELAY_S);
-			set_hov_with_odom();
-			ROS_WARN("[px4ctrl] OFFBOARD LATCH cleared by CH16: setpoints resume, AUTO_HOVER in %.1f s",
-					 OffboardLatch_t::REENGAGE_DELAY_S);
-		}
-		else if (rc_data.enter_hover_mode ||
-				 (offb_latch.reengage_pending && now_time >= offb_latch.reengage_at)) // Try to jump to AUTO_HOVER
-		{
-			offb_latch.reengage_pending = false;
-			if (!rc_data.is_hover_mode)
-			{
-				ROS_WARN("[px4ctrl] Re-engage cancelled: CH16 is low again.");
-				break;
-			}
 			if (!odom_is_received(now_time))
 			{
 				ROS_ERROR("[px4ctrl] Reject AUTO_HOVER(L2). No odom!");
@@ -90,11 +69,6 @@ void PX4CtrlFSM::process()
 				ROS_ERROR("[px4ctrl] Reject AUTO_HOVER(L2). Odom_Vel=%fm/s, which seems that the locolization module goes wrong!", odom_data.v.norm());
 				break;
 			}
-			if (param.vel_from_fcu && !fcu_vel.healthy)
-			{
-				ROS_ERROR("[px4ctrl] Reject AUTO_HOVER(L2). vel_from_fcu: FCU EKF velocity not usable (%s). Fix it, or set vel_from_fcu false.", fcu_vel.why.c_str());
-				break;
-			}
 
 			state = AUTO_HOVER;
 			controller.resetThrustMapping();
@@ -103,14 +77,8 @@ void PX4CtrlFSM::process()
 
 			ROS_INFO("\033[32m[px4ctrl] MANUAL_CTRL(L1) --> AUTO_HOVER(L2)\033[32m");
 		}
-		else if (param.takeoff_land.enable && takeoff_land_data.triggered && takeoff_land_data.takeoff_land_cmd == quadrotor_msgs::msg::TakeoffLand::TAKEOFF) // Try to jump to AUTO_TAKEOFF
+		else if (param.takeoff_land.enable && takeoff_land_data.triggered && takeoff_land_data.takeoff_land_cmd == quadrotor_msgs::TakeoffLand::TAKEOFF) // Try to jump to AUTO_TAKEOFF
 		{
-			if (offb_latch.latched || offb_latch.reengage_pending)
-			{
-				// No setpoint stream while latched, so PX4 would refuse OFFBOARD while auto-arm still arms.
-				ROS_ERROR("[px4ctrl] Reject AUTO_TAKEOFF. OFFBOARD latch is active: disarm (clears it) or flip CH16 low->high first.");
-				break;
-			}
 			if (!odom_is_received(now_time))
 			{
 				ROS_ERROR("[px4ctrl] Reject AUTO_TAKEOFF. No odom!");
@@ -129,11 +97,6 @@ void PX4CtrlFSM::process()
 			if (!get_landed())
 			{
 				ROS_ERROR("[px4ctrl] Reject AUTO_TAKEOFF. land detector says that the drone is not landed now!");
-				break;
-			}
-			if (param.vel_from_fcu && !fcu_vel.healthy)
-			{
-				ROS_ERROR("[px4ctrl] Reject AUTO_TAKEOFF. vel_from_fcu: FCU EKF velocity not usable (%s). Fix it, or set vel_from_fcu false.", fcu_vel.why.c_str());
 				break;
 			}
 			if (rc_is_received(now_time)) // Check this only if RC is connected.
@@ -176,9 +139,6 @@ void PX4CtrlFSM::process()
 			ROS_INFO("\033[32m[px4ctrl] MANUAL_CTRL(L1) --> AUTO_TAKEOFF\033[32m");
 		}
 
-		if (offb_latch.reengage_pending) // hold the position where CH16 was flipped until AUTO_HOVER takes over
-			des = get_hover_des();
-
 		if (rc_data.toggle_reboot) // Try to reboot. EKF2 based PX4 FCU requires reboot when its state estimator goes wrong.
 		{
 			if (state_data.current_state.armed)
@@ -211,7 +171,7 @@ void PX4CtrlFSM::process()
 				ROS_INFO("\033[32m[px4ctrl] AUTO_HOVER(L2) --> CMD_CTRL(L3)\033[32m");
 			}
 		}
-		else if (takeoff_land_data.triggered && takeoff_land_data.takeoff_land_cmd == quadrotor_msgs::msg::TakeoffLand::LAND)
+		else if (takeoff_land_data.triggered && takeoff_land_data.takeoff_land_cmd == quadrotor_msgs::TakeoffLand::LAND)
 		{
 
 			state = AUTO_LAND;
@@ -258,7 +218,7 @@ void PX4CtrlFSM::process()
 			des = get_cmd_des();
 		}
 
-		if (takeoff_land_data.triggered && takeoff_land_data.takeoff_land_cmd == quadrotor_msgs::msg::TakeoffLand::LAND)
+		if (takeoff_land_data.triggered && takeoff_land_data.takeoff_land_cmd == quadrotor_msgs::TakeoffLand::LAND)
 		{
 			ROS_ERROR("[px4ctrl] Reject AUTO_LAND, which must be triggered in AUTO_HOVER. \
 					Stop sending control commands for longer than %fs to let px4ctrl return to AUTO_HOVER first.",
@@ -336,7 +296,7 @@ void PX4CtrlFSM::process()
 				print_once_flag = false;
 			}
 
-			if (extended_state_data.current_extended_state.landed_state == mavros_msgs::msg::ExtendedState::LANDED_STATE_ON_GROUND) // PX4 allows disarm after this
+			if (extended_state_data.current_extended_state.landed_state == mavros_msgs::ExtendedState::LANDED_STATE_ON_GROUND) // PX4 allows disarm after this
 			{
 				static double last_trial_time = 0; // Avoid too frequent calls
 				if (now_time.toSec() - last_trial_time > 1.0)
@@ -361,32 +321,6 @@ void PX4CtrlFSM::process()
 		break;
 	}
 
-	// pi2-swarm 2026-12-10: the controller gets a copy of the odom with low-passed velocity
-	// (param vel_lpf_hz). /Odometry_hf velocity is IMU-propagated, so frame vibration lands in it
-	// (12-10: lio vz noise 2-3x of 11-26, x Kv2 -> thrust noise -> height jumps). 5 Hz = 32 ms lag,
-	// ~6 deg phase at the 0.5 Hz loop bandwidth. Land detector, takeoff checks and the thrust
-	// estimator keep the raw odom_data. Restarts on the raw value in MANUAL_CTRL or after a gap.
-	// pi2-swarm 2026-12-10 (vel_from_fcu): the velocity fed back (and low-passed) is the FCU EKF's,
-	// lio's only as fallback; see select_feedback_velocity(). The LPF also smooths the 30 Hz EKF steps
-	// and any source change in flight.
-	const Eigen::Vector3d v_fb = select_feedback_velocity(now_time);
-	Odom_Data_t odom_ctrl = odom_data;
-	odom_ctrl.v = v_fb;
-	if (param.vel_lpf_hz > 0.0)
-	{
-		const double dt = vel_lpf_init ? (now_time - vel_lpf_last).toSec() : 0.0;
-		if (!vel_lpf_init || state == MANUAL_CTRL || dt < 0.0 || dt > 0.1)
-			vel_lpf_state = v_fb;
-		else if (dt > 0.0)
-		{
-			const double a = dt / (dt + 1.0 / (2.0 * M_PI * param.vel_lpf_hz));
-			vel_lpf_state += a * (v_fb - vel_lpf_state);
-		}
-		vel_lpf_init = true;
-		vel_lpf_last = now_time;
-		odom_ctrl.v = vel_lpf_state;
-	}
-
 	// STEP2: solve and update new control commands
 	if (rotor_low_speed_during_land) // used at the start of auto takeoff
 	{
@@ -397,18 +331,18 @@ void PX4CtrlFSM::process()
 		switch (param.pose_solver)
 		{
 		case 0:
-			debug_msg = controller.update_alg0(des, odom_ctrl, imu_data, u, bat_data.volt);
+			debug_msg = controller.update_alg0(des, odom_data, imu_data, u, bat_data.volt);
 			debug_msg.header.stamp = now_time;
-			debug_pub->publish(debug_msg);
+			debug_pub.publish(debug_msg);
 			break;
 		case 1:
-			debug_msg = controller.update_alg1(des, odom_ctrl, px4_odom_data, imu_data, u, bat_data.volt);
+			debug_msg = controller.update_alg1(des, odom_data,px4_odom_data, imu_data, u, bat_data.volt);
 			debug_msg.header.stamp = now_time;
-			debug_pub->publish(debug_msg);
+			debug_pub.publish(debug_msg);
 			break;
 
 		case 2:
-			controller.update_alg2(des, odom_ctrl, imu_data, u, bat_data.volt);
+			controller.update_alg2(des, odom_data, imu_data, u, bat_data.volt);
 			break;
 
 		default:
@@ -417,38 +351,16 @@ void PX4CtrlFSM::process()
 		}
 	}
 
-	// pi2-swarm 2026-12-10: level attitude during the motor spool-up. get_rotor_speed_up_des() ramps
-	// des.a.z from -7 m/s^2, so the commanded vertical acceleration is only ~2.8 m/s^2 and any xy
-	// position/velocity error (noisy lio velocity under vibration) became a +-50 deg tilt setpoint
-	// while still on the ground at idle thrust (12-10 logs 4/5/8: rocking on the legs, two hard hits).
-	// Thrust ramp unchanged; attitude = level at the current FCU yaw (imu_data.q, mavros ENU).
-	if (state == AUTO_TAKEOFF && !rotor_low_speed_during_land &&
-		(now_time - takeoff_land.toggle_takeoff_land_time).toSec() < AutoTakeoffLand_t::MOTORS_SPEEDUP_TIME)
-	{
-		const Eigen::Vector3d fwd = imu_data.q * Eigen::Vector3d::UnitX();
-		u.q = Eigen::Quaterniond(Eigen::AngleAxisd(std::atan2(fwd.y(), fwd.x()), Eigen::Vector3d::UnitZ()));
-	}
-
 	// STEP3: estimate thrust model
-	// pi1-swarm 2026-11-25: also during AUTO_TAKEOFF once airborne. Upstream only estimated in
-	// AUTO_HOVER/CMD_CTRL, but AUTO_TAKEOFF exits only on reaching the target height; with a low
-	// hover-thrust guess the z PD (no integral, +-3 m/s^2 authority) stalls short of it and the
-	// estimator never starts (log_55: stuck at ~0.5 of 1.0 m, 0.24 Hz saturation bounce).
-	const bool takeoff_airborne = (state == AUTO_TAKEOFF) &&
-		(now_time - takeoff_land.toggle_takeoff_land_time).toSec() > AutoTakeoffLand_t::MOTORS_SPEEDUP_TIME + 0.5 &&
-		odom_data.p(2) > takeoff_land.start_pose(2) + 0.15;
-	if (state == AUTO_HOVER || state == CMD_CTRL || takeoff_airborne)
+	if (state == AUTO_HOVER || state == CMD_CTRL)
 	{
 		controller.estimateThrustModel(imu_data.a, bat_data.volt, odom_data.v, param);
 	}
 
-	// STEP4: publish control commands to mavros (not while the offboard latch holds: the silence is
-	// what keeps PX4 in its failsafe instead of resuming OFFBOARD)
+	// STEP4: publish control commands to mavros
 	//publish_attitude_ctrl(u, now_time);
-	if (!offb_latch.latched)
-		publish_attitude_ctrl(u, now_time_Odom);
-	offb_latch.last_cycle = now_time;
-
+	publish_attitude_ctrl(u, now_time_Odom);
+	
 	
 	// STEP5: Detect if the drone has landed
 	land_detector(state, des, odom_data);
@@ -460,171 +372,6 @@ void PX4CtrlFSM::process()
 	rc_data.enter_command_mode = false;
 	rc_data.toggle_reboot = false;
 	takeoff_land_data.triggered = false;
-}
-
-bool PX4CtrlFSM::fcu_vel_check(const ros::Time &now_time, std::string &why)
-{
-	char buf[160];
-
-	// EKF - lio velocity, 1 Hz low-pass. Runs every cycle so it is settled when it is needed.
-	// Normal flight disagrees by up to ~0.6 m/s, because lio's velocity is ~200 ms late, so this
-	// only catches gross EKF errors (frame, divergence).
-	const double dt = fcu_vel.vdiff_init ? (now_time - fcu_vel.vdiff_last).toSec() : 0.0;
-	const Eigen::Vector3d dv = px4_odom_data.v - odom_data.v;
-	if (!fcu_vel.vdiff_init || dt < 0.0 || dt > 0.1)
-		fcu_vel.vdiff_lpf = dv;
-	else if (dt > 0.0)
-	{
-		const double a = dt / (dt + 1.0 / (2.0 * M_PI * FcuVel_t::VEL_DIFF_LPF_HZ));
-		fcu_vel.vdiff_lpf += a * (dv - fcu_vel.vdiff_lpf);
-	}
-	fcu_vel.vdiff_init = true;
-	fcu_vel.vdiff_last = now_time;
-
-	// Immediate: missing or stale inputs.
-	if (px4_odom_data.rcv_stamp.ns == 0)
-	{
-		why = "no /mavros/local_position/odom yet";
-		return false;
-	}
-	const double age = (now_time - px4_odom_data.rcv_stamp).toSec();
-	if (age > FcuVel_t::MAX_AGE_S)
-	{
-		snprintf(buf, sizeof(buf), "EKF odom is %.2f s old (> %.2f s)", age, FcuVel_t::MAX_AGE_S);
-		why = buf;
-		return false;
-	}
-	if (estimator_status_data.rcv_stamp.ns == 0)
-	{
-		why = "no /mavros/estimator_status yet";
-		return false;
-	}
-	const double sage = (now_time - estimator_status_data.rcv_stamp).toSec();
-	if (sage > FcuVel_t::STATUS_MAX_AGE_S)
-	{
-		snprintf(buf, sizeof(buf), "estimator_status is %.2f s old (> %.1f s)", sage, FcuVel_t::STATUS_MAX_AGE_S);
-		why = buf;
-		return false;
-	}
-
-	// Debounced: they must fail for DEBOUNCE_S in a row.
-	std::string bad;
-	const auto &es = estimator_status_data.msg;
-	// PX4 1.14 EKF2 reports all solution flags false while ANY fault flag is set. After a hard
-	// lift-off its bad-vertical-accel check holds a fault for 10 s (12-10 log9: solution status
-	// 2176 = accel_error + const_pos, yet vehicle_local_position.v_z_valid stayed true and the EKF
-	// kept fusing EV). So the flags count only when accel_error is not set; the position check
-	// below still catches a lost EV fusion in that window.
-	if (!es.accel_error_status_flag &&
-		!(es.velocity_horiz_status_flag && es.velocity_vert_status_flag && es.pos_horiz_rel_status_flag))
-		bad = "PX4 estimator: velocity/relative position not valid";
-	const double dp = (px4_odom_data.p - odom_data.p).norm();
-	if (bad.empty() && dp > FcuVel_t::MAX_POS_DIFF_M)
-	{
-		snprintf(buf, sizeof(buf), "EKF and lio position differ by %.2f m (> %.2f)", dp, FcuVel_t::MAX_POS_DIFF_M);
-		bad = buf;
-	}
-	const double dyaw = std::abs(normalize_angle(get_yaw_from_quaternion(px4_odom_data.q) -
-												 get_yaw_from_quaternion(odom_data.q))) * 180.0 / M_PI;
-	if (bad.empty() && dyaw > FcuVel_t::MAX_YAW_DIFF_DEG)
-	{
-		snprintf(buf, sizeof(buf), "EKF and lio heading differ by %.1f deg (> %.0f)", dyaw, FcuVel_t::MAX_YAW_DIFF_DEG);
-		bad = buf;
-	}
-	if (bad.empty() && fcu_vel.vdiff_lpf.norm() > FcuVel_t::MAX_VEL_DIFF_MS)
-	{
-		snprintf(buf, sizeof(buf), "EKF and lio velocity differ by %.2f m/s after 1 Hz LPF (> %.1f)",
-				 fcu_vel.vdiff_lpf.norm(), FcuVel_t::MAX_VEL_DIFF_MS);
-		bad = buf;
-	}
-	if (bad.empty())
-	{
-		fcu_vel.bad_since = ros::Time();
-		why.clear();
-		return true;
-	}
-	if (fcu_vel.bad_since.ns == 0)
-		fcu_vel.bad_since = now_time;
-	if ((now_time - fcu_vel.bad_since).toSec() < FcuVel_t::DEBOUNCE_S)
-		return true; // not long enough yet
-	why = bad;
-	return false;
-}
-
-Eigen::Vector3d PX4CtrlFSM::select_feedback_velocity(const ros::Time &now_time)
-{
-	std::string why;
-	fcu_vel.healthy = fcu_vel_check(now_time, why);
-	fcu_vel.why = why;
-	if (!param.vel_from_fcu)
-	{
-		fcu_vel.using_fcu = false;
-		return odom_data.v;
-	}
-
-	if (state == MANUAL_CTRL)
-	{
-		if (fcu_vel.fallback)
-			ROS_WARN("[px4ctrl] vel_from_fcu: lio fallback cleared (MANUAL_CTRL)");
-		fcu_vel.fallback = false;
-	}
-	else if (!fcu_vel.fallback && !fcu_vel.healthy)
-	{
-		fcu_vel.fallback = true;
-		ROS_ERROR("[px4ctrl] vel_from_fcu: FCU EKF velocity rejected (%s). Using lio velocity until MANUAL_CTRL.",
-				  fcu_vel.why.c_str());
-	}
-
-	const bool use_fcu = !fcu_vel.fallback && fcu_vel.healthy;
-	if (use_fcu != fcu_vel.using_fcu && state != MANUAL_CTRL)
-		ROS_WARN("[px4ctrl] feedback velocity source: %s", use_fcu ? "FCU EKF" : "lio");
-	fcu_vel.using_fcu = use_fcu;
-	if (state != MANUAL_CTRL)
-		ROS_INFO_THROTTLE(5.0, "[px4ctrl] feedback velocity %s | EKF-lio: dv(1 Hz) %.2f m/s, dp %.2f m",
-						  use_fcu ? "FCU EKF" : "lio", fcu_vel.vdiff_lpf.norm(), (px4_odom_data.p - odom_data.p).norm());
-	return use_fcu ? px4_odom_data.v : odom_data.v;
-}
-
-void PX4CtrlFSM::check_offboard_latch(const ros::Time &now_time)
-{
-	const double gap = (offb_latch.last_cycle.ns == 0) ? 0.0 : (now_time - offb_latch.last_cycle).toSec();
-
-	// A latched landing that ended in a disarm needs no latch any more: nothing can fly without
-	// arming, and the normal disarmed setpoint stream lets takeoff/AUTO_HOVER work as usual.
-	if (offb_latch.latched && offb_latch.latched_armed && !state_data.current_state.armed)
-	{
-		offb_latch.latched = false;
-		ROS_WARN("[px4ctrl] OFFBOARD LATCH cleared: PX4 disarmed after the failsafe. Setpoint stream resumes (MANUAL_CTRL).");
-	}
-
-	const bool controlling = (state == AUTO_HOVER || state == CMD_CTRL || state == AUTO_TAKEOFF || state == AUTO_LAND);
-	if (!controlling)
-	{
-		offb_latch.offboard_seen = false;
-		return;
-	}
-	if (state_data.current_state.mode == "OFFBOARD")
-		offb_latch.offboard_seen = true;
-
-	char why[160] = "";
-	const double state_age = (now_time - state_data.rcv_stamp).toSec();
-	if (gap > OffboardLatch_t::MAX_LOOP_GAP_S)
-		snprintf(why, sizeof(why), "px4ctrl loop stalled %.2f s", gap);
-	else if (offb_latch.offboard_seen && state_data.current_state.mode != "OFFBOARD")
-		snprintf(why, sizeof(why), "PX4 left OFFBOARD (now %s)", state_data.current_state.mode.c_str());
-	else if (offb_latch.offboard_seen && state_age > OffboardLatch_t::STATE_TIMEOUT_S)
-		snprintf(why, sizeof(why), "no /mavros/state for %.1f s (mavros or FCU link down)", state_age);
-	if (why[0] == '\0')
-		return;
-
-	static const char *names[] = {"?", "MANUAL_CTRL", "AUTO_HOVER", "CMD_CTRL", "AUTO_TAKEOFF", "AUTO_LAND"};
-	ROS_ERROR("[px4ctrl] OFFBOARD LATCH: %s in %s -> MANUAL_CTRL, setpoints STOPPED so PX4's failsafe keeps control. "
-			  "Flip CH16 low->high to re-engage.", why, names[state]);
-	state = MANUAL_CTRL; // deliberately NO toggle_offboard_mode(false): that would cancel PX4's failsafe Land
-	offb_latch.latched = true;
-	offb_latch.latched_armed = state_data.current_state.armed;
-	offb_latch.offboard_seen = false;
-	offb_latch.reengage_pending = false;
 }
 
 void PX4CtrlFSM::motors_idling(const Imu_Data_t &imu, Controller_Output_t &u)
@@ -925,12 +672,12 @@ bool PX4CtrlFSM::recv_new_odom()
 
 void PX4CtrlFSM::publish_bodyrate_ctrl(const Controller_Output_t &u, const ros::Time &stamp)
 {
-	mavros_msgs::msg::AttitudeTarget msg;
+	mavros_msgs::AttitudeTarget msg;
 
 	msg.header.stamp = stamp;
 	msg.header.frame_id = std::string("FCU");
 
-	msg.type_mask = mavros_msgs::msg::AttitudeTarget::IGNORE_ATTITUDE;
+	msg.type_mask = mavros_msgs::AttitudeTarget::IGNORE_ATTITUDE;
 
 	msg.body_rate.x = u.bodyrates.x();
 	msg.body_rate.y = u.bodyrates.y();
@@ -938,19 +685,19 @@ void PX4CtrlFSM::publish_bodyrate_ctrl(const Controller_Output_t &u, const ros::
 
 	msg.thrust = u.thrust;
 
-	ctrl_FCU_pub->publish(msg);
+	ctrl_FCU_pub.publish(msg);
 }
 
 void PX4CtrlFSM::publish_attitude_ctrl(const Controller_Output_t &u, const ros::Time &stamp)
 {
-	mavros_msgs::msg::AttitudeTarget msg;
+	mavros_msgs::AttitudeTarget msg;
 
 	msg.header.stamp = stamp;
 	msg.header.frame_id = std::string("FCU");
 
-	msg.type_mask = mavros_msgs::msg::AttitudeTarget::IGNORE_ROLL_RATE |
-					mavros_msgs::msg::AttitudeTarget::IGNORE_PITCH_RATE |
-					mavros_msgs::msg::AttitudeTarget::IGNORE_YAW_RATE;
+	msg.type_mask = mavros_msgs::AttitudeTarget::IGNORE_ROLL_RATE |
+					mavros_msgs::AttitudeTarget::IGNORE_PITCH_RATE |
+					mavros_msgs::AttitudeTarget::IGNORE_YAW_RATE;
 
 	msg.orientation.x = u.q.x();
 	msg.orientation.y = u.q.y();
@@ -959,39 +706,30 @@ void PX4CtrlFSM::publish_attitude_ctrl(const Controller_Output_t &u, const ros::
 
 	msg.thrust = u.thrust;
 
-	ctrl_FCU_pub->publish(msg);
+	ctrl_FCU_pub.publish(msg);
 }
 
-void PX4CtrlFSM::publish_trigger(const nav_msgs::msg::Odometry &odom_msg)
+void PX4CtrlFSM::publish_trigger(const nav_msgs::Odometry &odom_msg)
 {
-	geometry_msgs::msg::PoseStamped msg;
+	geometry_msgs::PoseStamped msg;
 	msg.header.frame_id = "world";
 	msg.pose = odom_msg.pose.pose;
 
-	traj_start_trigger_pub->publish(msg);
+	traj_start_trigger_pub.publish(msg);
 }
 
 bool PX4CtrlFSM::toggle_offboard_mode(bool on_off)
 {
-	auto offb_set_mode = std::make_shared<mavros_msgs::srv::SetMode::Request>();
+	mavros_msgs::SetMode offb_set_mode;
 
 	if (on_off)
 	{
-		// 2026-11-23 offboard latch: re-engaging after a latch happens while PX4 is in its failsafe
-		// (AUTO.LAND) or already back in OFFBOARD. Keep the pilot mode saved at the first engage, so
-		// CH16 low later restores e.g. POSCTL and not AUTO.LAND.
-		const std::string &cur = state_data.current_state.mode;
-		const std::string &prev = state_data.state_before_offboard.mode;
-		const bool cur_not_pilot = (cur == "OFFBOARD" || cur.rfind("AUTO.", 0) == 0);
-		const bool prev_is_pilot = !prev.empty() && prev != "OFFBOARD" && prev.rfind("AUTO.", 0) != 0;
-		if (!(cur_not_pilot && prev_is_pilot))
-			state_data.state_before_offboard = state_data.current_state;
+		state_data.state_before_offboard = state_data.current_state;
 		if (state_data.state_before_offboard.mode == "OFFBOARD") // Not allowed
 			state_data.state_before_offboard.mode = "MANUAL";
 
-		offb_set_mode->custom_mode = "OFFBOARD";
-		auto resp = call_service<mavros_msgs::srv::SetMode>(set_FCU_mode_srv, offb_set_mode);
-		if (!(resp && resp->mode_sent))
+		offb_set_mode.request.custom_mode = "OFFBOARD";
+		if (!(set_FCU_mode_srv.call(offb_set_mode) && offb_set_mode.response.mode_sent))
 		{
 			ROS_ERROR("Enter OFFBOARD rejected by PX4!");
 			return false;
@@ -999,9 +737,8 @@ bool PX4CtrlFSM::toggle_offboard_mode(bool on_off)
 	}
 	else
 	{
-		offb_set_mode->custom_mode = state_data.state_before_offboard.mode;
-		auto resp = call_service<mavros_msgs::srv::SetMode>(set_FCU_mode_srv, offb_set_mode);
-		if (!(resp && resp->mode_sent))
+		offb_set_mode.request.custom_mode = state_data.state_before_offboard.mode;
+		if (!(set_FCU_mode_srv.call(offb_set_mode) && offb_set_mode.response.mode_sent))
 		{
 			ROS_ERROR("Exit OFFBOARD rejected by PX4!");
 			return false;
@@ -1016,10 +753,9 @@ bool PX4CtrlFSM::toggle_offboard_mode(bool on_off)
 
 bool PX4CtrlFSM::toggle_arm_disarm(bool arm)
 {
-	auto arm_cmd = std::make_shared<mavros_msgs::srv::CommandBool::Request>();
-	arm_cmd->value = arm;
-	auto resp = call_service<mavros_msgs::srv::CommandBool>(arming_client_srv, arm_cmd);
-	if (!(resp && resp->success))
+	mavros_msgs::CommandBool arm_cmd;
+	arm_cmd.request.value = arm;
+	if (!(arming_client_srv.call(arm_cmd) && arm_cmd.response.success))
 	{
 		if (arm)
 			ROS_ERROR("ARM rejected by PX4! Kill-switch activated?");
@@ -1035,14 +771,14 @@ bool PX4CtrlFSM::toggle_arm_disarm(bool arm)
 void PX4CtrlFSM::reboot_FCU()
 {
 	// https://mavlink.io/en/messages/common.html, MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN(#246)
-	auto reboot_srv = std::make_shared<mavros_msgs::srv::CommandLong::Request>();
-	reboot_srv->broadcast = false;
-	reboot_srv->command = 246; // MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN
-	reboot_srv->param1 = 1;	  // Reboot autopilot
-	reboot_srv->param2 = 0;	  // Do nothing for onboard computer
-	reboot_srv->confirmation = true;
+	mavros_msgs::CommandLong reboot_srv;
+	reboot_srv.request.broadcast = false;
+	reboot_srv.request.command = 246; // MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN
+	reboot_srv.request.param1 = 1;	  // Reboot autopilot
+	reboot_srv.request.param2 = 0;	  // Do nothing for onboard computer
+	reboot_srv.request.confirmation = true;
 
-	call_service<mavros_msgs::srv::CommandLong>(reboot_FCU_srv, reboot_srv);
+	reboot_FCU_srv.call(reboot_srv);
 
 	ROS_INFO("Reboot FCU");
 

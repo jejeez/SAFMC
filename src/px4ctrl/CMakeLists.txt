@@ -1,39 +1,49 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 2.8.3)
 project(px4ctrl)
 
-# ROS 2 (Jazzy) port of aeromaze planner_ws/src/px4ctrl. Pi 5 = Cortex-A76.
-if(NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE Release)
-endif()
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_FLAGS_RELEASE "-O3 -g")
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
-  add_compile_options(-mcpu=cortex-a76)
-endif()
+set(CMAKE_VERBOSE_MAKEFILE "false")
 
-find_package(ament_cmake REQUIRED)
-find_package(rclcpp REQUIRED)
-find_package(builtin_interfaces REQUIRED)
-find_package(geometry_msgs REQUIRED)
-find_package(nav_msgs REQUIRED)
-find_package(sensor_msgs REQUIRED)
-find_package(mavros_msgs REQUIRED)
-find_package(quadrotor_msgs REQUIRED)
-find_package(Eigen3 REQUIRED)
+set(CMAKE_BUILD_TYPE "Release")
+set(CMAKE_CXX_FLAGS "-std=c++11")
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall -g")
 
-add_executable(px4ctrl_node
+find_package(catkin REQUIRED COMPONENTS
+  roscpp
+  rospy
+  quadrotor_msgs
+  geometry_msgs
+  sensor_msgs
+  uav_utils
+  mavros
+)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+find_package(Eigen3 REQUIRED) 
+
+catkin_package(
+)
+
+include_directories(
+  ${catkin_INCLUDE_DIRS}
+  ${EIGEN_INCLUDE_DIRS}
+  include/${PROJECT_NAME}
+  include
+)
+
+add_executable(px4ctrl_node 
   src/px4ctrl_node.cpp
   src/PX4CtrlFSM.cpp
   src/PX4CtrlParam.cpp
   src/controller.cpp
   src/input.cpp
 )
-target_include_directories(px4ctrl_node PRIVATE src include ${EIGEN3_INCLUDE_DIR})
-ament_target_dependencies(px4ctrl_node
-  rclcpp builtin_interfaces geometry_msgs nav_msgs sensor_msgs mavros_msgs quadrotor_msgs)
 
-install(TARGETS px4ctrl_node DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+add_dependencies(px4ctrl_node quadrotor_msgs)
 
-ament_package()
+target_link_libraries(px4ctrl_node
+  ${catkin_LIBRARIES}
+)
+
+catkin_install_python(PROGRAMS thrust_calibrate_scrips/thrust_calibrate.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)

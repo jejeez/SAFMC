@@ -1,0 +1,58 @@
+<launch>
+    <arg name="drone_id" default="0"/>
+    <arg name="mesh_broadcast_ip" default="192.168.200.255"/>
+    <arg name="mavros_namespace" default=""/>
+    <arg name="mavros_state_topic" default=""/>
+    <arg name="mavros_battery_topic" default=""/>
+    <arg name="mavros_statustext_topic" default=""/>
+
+    <!-- Unicast mode (reduces mesh congestion vs broadcast) -->
+    <!-- Set use_unicast:=false to disable and fall back to broadcast -->
+    <arg name="use_unicast" default="true"/>
+    <arg name="peer_count" default="7"/>
+    <!-- All drones + GCS must be listed; nodes skip their own IP -->
+    <arg name="peer_ip_0" default="192.168.200.1"/>   <!-- Drone 0 -->
+    <arg name="peer_ip_1" default="192.168.200.2"/>   <!-- Drone 1 -->
+    <arg name="peer_ip_2" default="192.168.200.3"/>   <!-- Drone 2 -->
+    <arg name="peer_ip_3" default="192.168.200.4"/>   <!-- Drone 3 -->
+    <arg name="peer_ip_4" default="192.168.200.5"/>   <!-- Drone 4 -->
+    <arg name="peer_ip_5" default="192.168.200.6"/>   <!-- Drone 5 -->
+    <arg name="peer_ip_6" default="192.168.200.20"/>  <!-- GCS -->
+
+    <!-- AeroView GCS unicast (empty = broadcast, set IP for unicast) -->
+    <arg name="gcs_ip" default="192.168.200.20"/>
+
+    <!-- UDP Bridge for mesh trajectory exchange -->
+    <include file="$(find swarm_bridge)/launch/bridge_udp.launch">
+        <arg name="drone_id" value="$(arg drone_id)"/>
+        <arg name="broadcast_ip" value="$(arg mesh_broadcast_ip)"/>
+        <arg name="use_unicast" value="$(arg use_unicast)"/>
+        <arg name="peer_count" value="$(arg peer_count)"/>
+        <arg name="peer_ip_0" value="$(arg peer_ip_0)"/>
+        <arg name="peer_ip_1" value="$(arg peer_ip_1)"/>
+        <arg name="peer_ip_2" value="$(arg peer_ip_2)"/>
+        <arg name="peer_ip_3" value="$(arg peer_ip_3)"/>
+        <arg name="peer_ip_4" value="$(arg peer_ip_4)"/>
+        <arg name="peer_ip_5" value="$(arg peer_ip_5)"/>
+        <arg name="peer_ip_6" value="$(arg peer_ip_6)"/>
+    </include>
+
+    <!-- EGO-Planner with mesh params -->
+    <include file="$(find ego_planner)/launch/ego_exp.launch">
+        <arg name="drone_id" value="$(arg drone_id)"/>
+    </include>
+
+    <!-- AeroView telemetry bridge -->
+    <!-- Uses unicast to GCS when gcs_ip is set, broadcast when empty -->
+    <node pkg="swarm_bridge" name="drone_$(arg drone_id)_aeroview_bridge"
+          type="aeroview_bridge.py" output="screen">
+        <param name="drone_id" value="$(arg drone_id)"/>
+        <param name="broadcast_ip" value="$(arg mesh_broadcast_ip)"/>
+        <param name="gcs_ip" value="$(arg gcs_ip)"/>
+        <param name="rate" value="10.0"/>
+        <param name="mavros_namespace" value="$(arg mavros_namespace)"/>
+        <param name="mavros_state_topic" value="$(arg mavros_state_topic)"/>
+        <param name="mavros_battery_topic" value="$(arg mavros_battery_topic)"/>
+        <param name="mavros_statustext_topic" value="$(arg mavros_statustext_topic)"/>
+    </node>
+</launch>

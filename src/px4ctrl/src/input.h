@@ -1,18 +1,17 @@
 #ifndef __INPUT_H
 #define __INPUT_H
 
-#include "ros_compat.h"
+#include <ros/ros.h>
 #include <Eigen/Dense>
 
-#include <sensor_msgs/msg/imu.hpp>
-#include <sensor_msgs/msg/image.hpp>
-#include <quadrotor_msgs/msg/position_command.hpp>
-#include <quadrotor_msgs/msg/takeoff_land.hpp>
-#include <mavros_msgs/msg/rc_in.hpp>
-#include <mavros_msgs/msg/state.hpp>
-#include <mavros_msgs/msg/extended_state.hpp>
-#include <mavros_msgs/msg/estimator_status.hpp>
-#include <sensor_msgs/msg/battery_state.hpp>
+#include <sensor_msgs/Imu.h>
+#include <sensor_msgs/Image.h>
+#include <quadrotor_msgs/PositionCommand.h>
+#include <quadrotor_msgs/TakeoffLand.h>
+#include <mavros_msgs/RCIn.h>
+#include <mavros_msgs/State.h>
+#include <mavros_msgs/ExtendedState.h>
+#include <sensor_msgs/BatteryState.h>
 #include <uav_utils/utils.h>
 #include "PX4CtrlParam.h"
 
@@ -29,10 +28,8 @@ public:
   bool have_init_last_gear{false};
   bool have_init_last_reboot_cmd{false};
   double ch[4];
-  int mode_idx{6};  // 0-based RC channel index of the AUTO_HOVER switch (param rc_channel/mode, 1-based)
-  int gear_idx{7};  // 0-based RC channel index of the command (CMD_CTRL) switch (param rc_channel/gear)
 
-  mavros_msgs::msg::RCIn msg;
+  mavros_msgs::RCIn msg;
   ros::Time rcv_stamp;
 
   bool is_command_mode;
@@ -49,7 +46,7 @@ public:
   RC_Data_t();
   void check_validity();
   bool check_centered();
-  void feed(mavros_msgs::msg::RCIn::ConstSharedPtr pMsg);
+  void feed(mavros_msgs::RCInConstPtr pMsg);
   bool is_received(const ros::Time &now_time);
 };
 
@@ -62,12 +59,12 @@ public:
   Eigen::Quaterniond q;
   Eigen::Vector3d w;
 
-  nav_msgs::msg::Odometry msg;
+  nav_msgs::Odometry msg;
   ros::Time rcv_stamp;
   bool recv_new_msg;
 
   Odom_Data_t();
-  void feed(nav_msgs::msg::Odometry::ConstSharedPtr pMsg);
+  void feed(nav_msgs::OdometryConstPtr pMsg);
 };
 
 class Imu_Data_t
@@ -77,42 +74,30 @@ public:
   Eigen::Vector3d w;
   Eigen::Vector3d a;
 
-  sensor_msgs::msg::Imu msg;
+  sensor_msgs::Imu msg;
   ros::Time rcv_stamp;
 
   Imu_Data_t();
-  void feed(sensor_msgs::msg::Imu::ConstSharedPtr pMsg);
+  void feed(sensor_msgs::ImuConstPtr pMsg);
 };
 
 class State_Data_t
 {
 public:
-  mavros_msgs::msg::State current_state;
-  mavros_msgs::msg::State state_before_offboard;
-  ros::Time rcv_stamp; // 2026-11-23 offboard latch: detects a silent /mavros/state (mavros or FCU link down)
+  mavros_msgs::State current_state;
+  mavros_msgs::State state_before_offboard;
 
   State_Data_t();
-  void feed(mavros_msgs::msg::State::ConstSharedPtr pMsg);
+  void feed(mavros_msgs::StateConstPtr pMsg);
 };
 
 class ExtendedState_Data_t
 {
 public:
-  mavros_msgs::msg::ExtendedState current_extended_state;
+  mavros_msgs::ExtendedState current_extended_state;
 
   ExtendedState_Data_t();
-  void feed(mavros_msgs::msg::ExtendedState::ConstSharedPtr pMsg);
-};
-
-// pi2-swarm 2026-12-10: PX4 ESTIMATOR_STATUS (~5 Hz), for the FCU-velocity health check.
-class EstimatorStatus_Data_t
-{
-public:
-  mavros_msgs::msg::EstimatorStatus msg;
-  ros::Time rcv_stamp;
-
-  EstimatorStatus_Data_t();
-  void feed(mavros_msgs::msg::EstimatorStatus::ConstSharedPtr pMsg);
+  void feed(mavros_msgs::ExtendedStateConstPtr pMsg);
 };
 
 class Command_Data_t
@@ -126,11 +111,11 @@ public:
   double yaw;
   double yaw_rate;
 
-  quadrotor_msgs::msg::PositionCommand msg;
+  quadrotor_msgs::PositionCommand msg;
   ros::Time rcv_stamp;
 
   Command_Data_t();
-  void feed(quadrotor_msgs::msg::PositionCommand::ConstSharedPtr pMsg);
+  void feed(quadrotor_msgs::PositionCommandConstPtr pMsg);
 };
 
 class Battery_Data_t
@@ -140,11 +125,11 @@ public:
   double volt{0.0};
   double percentage{0.0};
 
-  sensor_msgs::msg::BatteryState msg;
+  sensor_msgs::BatteryState msg;
   ros::Time rcv_stamp;
 
   Battery_Data_t();
-  void feed(sensor_msgs::msg::BatteryState::ConstSharedPtr pMsg);
+  void feed(sensor_msgs::BatteryStateConstPtr pMsg);
 };
 
 class Takeoff_Land_Data_t
@@ -154,11 +139,11 @@ public:
   bool triggered{false};
   uint8_t takeoff_land_cmd; // see TakeoffLand.msg for its defination
 
-  quadrotor_msgs::msg::TakeoffLand msg;
+  quadrotor_msgs::TakeoffLand msg;
   ros::Time rcv_stamp;
 
   Takeoff_Land_Data_t();
-  void feed(quadrotor_msgs::msg::TakeoffLand::ConstSharedPtr pMsg);
+  void feed(quadrotor_msgs::TakeoffLandConstPtr pMsg);
 };
 
 class Camera_Data_t
@@ -169,7 +154,7 @@ public:
   int one_sec_count{0};
 
   Camera_Data_t();
-  void feed(sensor_msgs::msg::Image::ConstSharedPtr pMsg);
+  void feed(sensor_msgs::ImageConstPtr pMsg);
   void check_frequency();
 };
 

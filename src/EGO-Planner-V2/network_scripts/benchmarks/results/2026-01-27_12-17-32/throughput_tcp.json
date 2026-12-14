@@ -1,0 +1,23 @@
+{
+  "test": "throughput_tcp",
+  "timestamp": "2026-01-27T12:18:09+08:00",
+  "config": {
+    "duration_seconds": 10,
+    "thresholds": {
+      "good_mbps": 15,
+      "warn_mbps": 8,
+      "fail_mbps": 2
+    }
+  },
+  "overall_status": "DEGRADED",
+  "results": {
+    "Alice": {
+      "ip": "192.168.200.1",
+      "upload_mbps": 9.18,
+      "upload_retransmits": 0,
+      "download_mbps": 6.72,
+      "avg_mbps": 7.95,
+      "status": "DEGRADED"
+    }
+  }
+}

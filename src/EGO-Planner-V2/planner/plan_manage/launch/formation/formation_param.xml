@@ -1,0 +1,57 @@
+<launch>
+    <!-- Formation flight settings (see traj_opt/include/optimizer/formation.h).
+         Included by ego_exp_formation.launch; the normal launch files never load it, so without it
+         the planner runs exactly as before. Every drone must use the same copy of this file. -->
+    <arg name="drone_id"/>
+
+    <!-- Written into the planner node's private namespace, where the FSM and the optimizer read
+         their parameters (node name as in advanced_param_exp.xml). -->
+    <group ns="drone_$(arg drone_id)_ego_planner_node">
+        <param name="formation/enable" value="true" type="bool"/>
+
+        <!-- Drones in the formation, 1-6. Drone ids 0..num-1 take slots 0..num-1. To fly other ids,
+             list them instead: slot k is the k-th id (formation/num is then ignored). -->
+        <param name="formation/num" value="6" type="int"/>
+        <rosparam param="formation/members">[0, 1, 2, 3, 4, 5]</rosparam>
+
+        <!-- column: single file      line: abreast (slot 0 leftmost)
+             wedge: 60-degree V        grid2: two files side by side
+             Slot 0 is at the front. The formation center is the centroid of the slots, and the
+             formation turns with each leg of the center path. Every pair of slots is at least
+             formation/spacing apart; keep it >= 1.5 m (the inter-drone avoidance distance with
+             optimization/swarm_clearance 0.5), or the two costs keep fighting. -->
+        <!-- Six drones in the filled triangle they stand in (2026-10-19): see formation/offsets below, which overrides
+             shape/spacing. Fit to the relocalized positions: every drone within 0.32 m of its slot (drone4 0.07 m).
+             Closest slots 2.0 m apart, above the 0.75 m avoidance distance (swarm_clearance 0.25). -->
+        <param name="formation/shape" value="wedge" type="str"/>
+        <param name="formation/spacing" value="2.0" type="double"/>
+        <!-- Explicit slots (formation.h, 2026-10-19): when formation/offsets is set it replaces formation/shape and
+             formation/spacing. One [fwd, left, up] per slot in formation/members order, formation frame (x along the
+             leg, y to its left), re-centered on their centroid = the formation center. Filled triangle 1-2-3:
+             drone0 in front; drones 1 (left) and 2 (right) 1.73 m behind, 2 m apart; drones 3 (left), 4 (middle) and
+             5 (right) another 1.73 m behind, 2 m apart. -->
+        <rosparam param="formation/offsets">[[2.309, 0.000, 0.0], [0.577, 1.000, 0.0], [0.577, -1.000, 0.0], [-1.155, 2.000, 0.0], [-1.155, 0.000, 0.0], [-1.155, -2.000, 0.0]]</rosparam>
+
+        <!-- Formation center at takeoff, where the first leg starts. The planner log prints each
+             drone's takeoff position (center + its slot); place the drones there. -->
+        <rosparam param="formation/start">[1.09, -0.81, 0.50]</rosparam>
+
+        <!-- Waypoints of the formation CENTER. Each drone flies center + its slot offset, turned
+             to the leg (previous center waypoint -> this one). Replaces fsm/waypoint* (pointN in
+             ego_exp.launch) for formation flight.
+             Current path (2026-10-19, six drones, first straight leg only): from the start straight east along the
+             first leg of the nanyang loop (heading 1.3 deg), no corners. It ends when drone0, in front, is 1 m
+             from the east wall (x 31.07): center end (27.77, -0.18), drone0 there (30.08, -0.13), 26.7 m flown. Two points
+             (midpoint and end) so the next-round leg stays well defined. z = 0.5 m above the floor (map floor tilted
+             0.58 deg). Start and takeoff slots unchanged: drone0 (3.40, -0.76), drone1 (1.64, 0.20), drone2 (1.69, -1.80),
+             drone3 (-0.11, 1.16), drone4 (-0.06, -0.84), drone5 (-0.02, -2.84), all facing +x. The prior map has objects
+             up to 1.7 m tall at x -0.9..0.5, y -0.3..4, right beside drones 3 and 4 at takeoff. The full 11-point loop
+             is in git history (commit before this change). -->
+        <rosparam param="formation/waypoints">[[14.43, -0.50, 0.62], [27.77, -0.18, 0.73]]</rosparam>
+
+        <!-- Pull toward the slot. Obstacle and inter-drone avoidance weigh 10000, so the formation
+             gives way in tight spots and re-forms after. -->
+        <!-- 50 (was 100): at corners avoidance and smoothness win more easily; on straights nothing competes. -->
+        <param name="optimization/weight_formation" value="50.0" type="double"/>
+    </group>
+</launch>

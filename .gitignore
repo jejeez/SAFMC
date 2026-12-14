@@ -5,6 +5,17 @@
 __pycache__/
 *.pyc
 *.mcap
-# FAST-LIO demo media (about 100 MB, not needed to build)
-/src/FAST_LIO/doc/*.gif
-/src/FAST_LIO/doc/*.pdf
+
+# noetic branch: catkin_tools workspace
+/devel/
+/logs/
+/.catkin_tools/
+*.bag
+*.bag.active
+# FAST-LIO runtime output; Log/ itself must exist or FAST-LIO crashes on start
+/src/FAST_LIO/Log/*
+!/src/FAST_LIO/Log/.gitkeep
+# map PCDs (hundreds of MB) and KISS-Matcher build output (src/FAST_LIO: rebuild, see aeromaze build_kiss_matcher.sh)
+/src/FAST_LIO/prior_map/scans*.pcd
+/src/FAST_LIO/PCD/*.pcd
+/src/FAST_LIO/third_party/kiss_matcher/

@@ -1,3 +1,4 @@
 [submodule "src/fsm_safmc_swarm"]
 	path = src/fsm_safmc_swarm
 	url = ../fsm_safmc_swarm.git
+	branch = noetic

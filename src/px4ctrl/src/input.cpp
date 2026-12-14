@@ -19,19 +19,8 @@ RC_Data_t::RC_Data_t()
     }
 }
 
-void RC_Data_t::feed(mavros_msgs::msg::RCIn::ConstSharedPtr pMsg)
+void RC_Data_t::feed(mavros_msgs::RCInConstPtr pMsg)
 {
-    // ROS 2 port: the original indexes channels[] unchecked, including channels[80] for the
-    // reboot switch, which is past the end of the 18-channel RC_CHANNELS array (undefined
-    // behaviour: garbage could trigger an FCU reboot). Ignore short messages; read a missing
-    // channel as 1000 us (switch low), so the reboot switch is off unless the channel exists.
-    if (pMsg->channels.size() < 8)
-    {
-        ROS_ERROR_THROTTLE(1.0, "[px4ctrl] RC message has only %zu channels (need 8)", pMsg->channels.size());
-        return;
-    }
-    auto chan = [&](size_t i) { return i < pMsg->channels.size() ? (double)pMsg->channels[i] : 1000.0; };
-
     msg = *pMsg;
     rcv_stamp = ros::Time::now();
 
@@ -46,11 +35,9 @@ void RC_Data_t::feed(mavros_msgs::msg::RCIn::ConstSharedPtr pMsg)
             ch[i] = 0.0;
     }
 
-    // 2026-11-20: channels from params rc_channel/mode, rc_channel/gear (aeromaze: CH7, CH8 hard-coded).
-    // A missing channel reads 1000 us = switch low (manual).
-    mode = (chan(mode_idx) - 1000.0) / 1000.0;
-    gear = (chan(gear_idx) - 1000.0) / 1000.0;
-    reboot_cmd = (chan(80) - 1000.0) / 1000.0;
+    mode = ((double)msg.channels[6] - 1000.0) / 1000.0;
+    gear = ((double)msg.channels[7] - 1000.0) / 1000.0;
+    reboot_cmd = ((double)msg.channels[80] - 1000.0) / 1000.0;
 
     check_validity();
 
@@ -149,7 +136,7 @@ Odom_Data_t::Odom_Data_t()
     recv_new_msg = false;
 };
 
-void Odom_Data_t::feed(nav_msgs::msg::Odometry::ConstSharedPtr pMsg)
+void Odom_Data_t::feed(nav_msgs::OdometryConstPtr pMsg)
 {
     ros::Time now = ros::Time::now();
 
@@ -190,7 +177,7 @@ Imu_Data_t::Imu_Data_t()
     rcv_stamp = ros::Time(0);
 }
 
-void Imu_Data_t::feed(sensor_msgs::msg::Imu::ConstSharedPtr pMsg)
+void Imu_Data_t::feed(sensor_msgs::ImuConstPtr pMsg)
 {
     ros::Time now = ros::Time::now();
 
@@ -227,34 +214,21 @@ void Imu_Data_t::feed(sensor_msgs::msg::Imu::ConstSharedPtr pMsg)
 
 State_Data_t::State_Data_t()
 {
-    rcv_stamp = ros::Time(0);
 }
 
-void State_Data_t::feed(mavros_msgs::msg::State::ConstSharedPtr pMsg)
+void State_Data_t::feed(mavros_msgs::StateConstPtr pMsg)
 {
 
     current_state = *pMsg;
-    rcv_stamp = ros::Time::now(); // 2026-11-23 offboard latch
 }
 
 ExtendedState_Data_t::ExtendedState_Data_t()
 {
 }
 
-void ExtendedState_Data_t::feed(mavros_msgs::msg::ExtendedState::ConstSharedPtr pMsg)
+void ExtendedState_Data_t::feed(mavros_msgs::ExtendedStateConstPtr pMsg)
 {
     current_extended_state = *pMsg;
-}
-
-EstimatorStatus_Data_t::EstimatorStatus_Data_t()
-{
-    rcv_stamp = ros::Time(0);
-}
-
-void EstimatorStatus_Data_t::feed(mavros_msgs::msg::EstimatorStatus::ConstSharedPtr pMsg)
-{
-    msg = *pMsg;
-    rcv_stamp = ros::Time::now();
 }
 
 Command_Data_t::Command_Data_t()
@@ -262,7 +236,7 @@ Command_Data_t::Command_Data_t()
     rcv_stamp = ros::Time(0);
 }
 
-void Command_Data_t::feed(quadrotor_msgs::msg::PositionCommand::ConstSharedPtr pMsg)
+void Command_Data_t::feed(quadrotor_msgs::PositionCommandConstPtr pMsg)
 {
 
     msg = *pMsg;
@@ -296,7 +270,7 @@ Battery_Data_t::Battery_Data_t()
     rcv_stamp = ros::Time(0);
 }
 
-void Battery_Data_t::feed(sensor_msgs::msg::BatteryState::ConstSharedPtr pMsg)
+void Battery_Data_t::feed(sensor_msgs::BatteryStateConstPtr pMsg)
 {
 
     msg = *pMsg;
@@ -338,7 +312,7 @@ Takeoff_Land_Data_t::Takeoff_Land_Data_t()
     rcv_stamp = ros::Time(0);
 }
 
-void Takeoff_Land_Data_t::feed(quadrotor_msgs::msg::TakeoffLand::ConstSharedPtr pMsg)
+void Takeoff_Land_Data_t::feed(quadrotor_msgs::TakeoffLandConstPtr pMsg)
 {
 
     msg = *pMsg;
@@ -355,7 +329,7 @@ Camera_Data_t::Camera_Data_t()
     one_sec_count = 0;
 }
 
-void Camera_Data_t::feed(sensor_msgs::msg::Image::ConstSharedPtr pMsg)
+void Camera_Data_t::feed(sensor_msgs::ImageConstPtr pMsg)
 {
     rcv_stamp = ros::Time::now();
     one_sec_count++;

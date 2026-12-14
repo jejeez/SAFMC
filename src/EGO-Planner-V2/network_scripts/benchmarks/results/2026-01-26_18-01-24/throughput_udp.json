@@ -1,0 +1,129 @@
+{
+  "test": "throughput_udp",
+  "timestamp": "2026-01-26T18:05:23+08:00",
+  "config": {
+    "duration_seconds": 10,
+    "bandwidths_tested": [
+  "1M",
+  "5M",
+  "10M",
+  "20M",
+  "50M"
+],
+    "thresholds": {
+      "good_mbps": 10,
+      "warn_mbps": 5,
+      "fail_mbps": 1
+    }
+  },
+  "overall_status": "CRITICAL",
+  "results": {
+    "Alice": {
+      "ip": "192.168.200.1",
+      "max_throughput_mbps": 17.18,
+      "saturation_bandwidth": "1M",
+      "best_loss_pct": 0,
+      "status": "HEALTHY",
+      "bandwidth_tests": [
+        {
+          "target_bandwidth": "1M",
+          "achieved_mbps": 1.00,
+          "packets_sent": 864,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 2.1063685229016436
+        },
+        {
+          "target_bandwidth": "5M",
+          "achieved_mbps": 4.99,
+          "packets_sent": 4316,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.9775809832717657
+        },
+        {
+          "target_bandwidth": "10M",
+          "achieved_mbps": 9.99,
+          "packets_sent": 8632,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.1334415753995896
+        },
+        {
+          "target_bandwidth": "20M",
+          "achieved_mbps": 16.99,
+          "packets_sent": 14668,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.29737213660976897
+        },
+        {
+          "target_bandwidth": "50M",
+          "achieved_mbps": 17.18,
+          "packets_sent": 14832,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.5753072814374913
+        }
+      ]
+    },
+    "Bonnie": {
+      "ip": "192.168.200.2",
+      "max_throughput_mbps": 16.67,
+      "saturation_bandwidth": "1M",
+      "best_loss_pct": 0,
+      "status": "HEALTHY",
+      "bandwidth_tests": [
+        {
+          "target_bandwidth": "1M",
+          "achieved_mbps": 1.00,
+          "packets_sent": 864,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 1.2475608591166463
+        },
+        {
+          "target_bandwidth": "5M",
+          "achieved_mbps": 4.99,
+          "packets_sent": 4316,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.9220168186237809
+        },
+        {
+          "target_bandwidth": "10M",
+          "achieved_mbps": 9.99,
+          "packets_sent": 8632,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.37259665585581286
+        },
+        {
+          "target_bandwidth": "20M",
+          "achieved_mbps": 16.47,
+          "packets_sent": 14220,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.6212198840103907
+        },
+        {
+          "target_bandwidth": "50M",
+          "achieved_mbps": 16.67,
+          "packets_sent": 14396,
+          "packets_lost": 0,
+          "loss_pct": 0,
+          "jitter_ms": 0.6526220967192473
+        }
+      ]
+    },
+    "Celine": {
+      "ip": "192.168.200.3",
+      "max_throughput_mbps": 0,
+      "saturation_bandwidth": "",
+      "best_loss_pct": 100,
+      "status": "CRITICAL",
+      "bandwidth_tests": [
+      ]
+    }
+  }
+}

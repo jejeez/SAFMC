@@ -1,0 +1,39 @@
+<launch>
+  <arg name="camera_index" default="0" />
+  <arg name="video_device" default="$(eval '/dev/video' + str(arg('camera_index')))" />
+  <arg name="image_width" default="640" />
+  <arg name="image_height" default="360" />
+  <arg name="framerate" default="120" />
+  <arg name="pixel_format" default="yuyv" />
+  <arg name="color_format" default="yuv422p" />
+  <arg name="camera_frame_id" default="usb_cam" />
+  <arg name="io_method" default="mmap" />
+
+  <arg name="visualize" default="false" />
+
+  <node name="usb_cam" pkg="usb_cam" type="usb_cam_node" output="screen">
+    <param name="video_device" value="$(arg video_device)" />
+    <param name="image_width" value="$(arg image_width)" />
+    <param name="image_height" value="$(arg image_height)" />
+    <param name="framerate" value="$(arg framerate)" />
+    <param name="pixel_format" value="$(arg pixel_format)" />
+    <param name="color_format" value="$(arg color_format)" />
+    <param name="camera_frame_id" value="$(arg camera_frame_id)" />
+    <param name="io_method" value="$(arg io_method)" />
+  </node>
+
+  <node name="marker_detection" pkg="marker_detection_ros" type="marker_detection_node.py" output="screen">
+    <rosparam command="load" file="$(find marker_detection_ros)/config/marker_detection.yaml" />
+    <param name="publish_overlay_image" value="$(arg visualize)" />
+  </node>
+
+  <node if="$(arg visualize)" name="marker_detection_view" pkg="image_view" type="image_view" output="screen">
+    <remap from="image" to="/marker_detection/image" />
+    <param name="autosize" value="true" />
+  </node>
+
+  <node if="$(arg visualize)" name="marker_detection_cnn_view" pkg="image_view" type="image_view" output="screen">
+    <remap from="image" to="/marker_detection/cnn_input" />
+    <param name="autosize" value="true" />
+  </node>
+</launch>

@@ -1,0 +1,51 @@
+image_topic: "/usb_cam/image_raw"
+process_every_n_frames: 12
+log_every_n_frames: 300
+publish_overlay_image: true
+
+# Model paths are package-relative unless absolute.
+yolo_weights: "models/yolo_best.pt"
+cnn_weights: "models/signpost_cnn_best.pth"
+
+# Runtime
+device: "cuda"
+half_precision: true
+use_undistortion: false
+require_two_circles_for_cnn: true
+imgsz: 640
+yolo_conf: 0.7
+# 8-class CNN: predictions of "others" or scores below this threshold become unknown.
+cls_threshold: 0.95
+
+# YOLO bbox physical size used for rough depth estimation.
+# Depth is estimated from bbox edge centers in normalized camera coordinates.
+# Tune these against the real printed target and your label style.
+sign_target_width_m: 0.27
+sign_target_height_m: 0.31
+distance_estimation_mode: "average"
+
+# Extrinsics from camera frame to FCU/IMU frame.
+# Previous joint LiDAR-IMU-Camera calibration:
+# camera_to_imu:
+#   translation_m: [0.13153304, 0.01338077, 0.01190610]
+#   rotation_matrix:
+#     - [0.02593971, 0.16811614, 0.98542584]
+#     - [-0.99840358, 0.05383287, 0.01709730]
+#     - [-0.05017397, -0.98429619, 0.16924416]
+# Rotation and y/z from direct_visual_lidar_calibration (T_lidar_camera) chained
+# through the LiDAR->FCU extrinsic; translation x kept from the previous calibration.
+camera_to_imu:
+  translation_m: [0.13153304, 0.00645, -0.00015]
+  rotation_matrix:
+    - [ 0.01202,  0.00281,  0.99992]
+    - [-0.99989,  0.00822,  0.01200]
+    - [-0.00818, -0.99996,  0.00291]
+
+# Camera intrinsics used directly by the node.
+# When use_undistortion=false, dist_coeffs are ignored.
+camera_intrinsics:
+  fx: 252.831
+  fy: 252.185
+  cx: 321.986
+  cy: 176.354
+  dist_coeffs: [0.0, 0.0, 0.0, 0.0, 0.0]

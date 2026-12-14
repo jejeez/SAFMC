@@ -1,80 +1,74 @@
-# swarm_ws
+# swarm_ws (branch `noetic`)
 
-ROS 2 Jazzy workspace for a Raspberry Pi 5 drone (SAFMC 2027): LiDAR odometry, planners, flight
-controller, drivers, flight scripts and the exploration layer.
+ROS 1 Noetic workspace for the SAFMC drones (Ubuntu 20.04, Jetson Orin NX), cloned at `~/SAFMC/swarm_ws`.
+Branch `main` is the ROS 2 Jazzy workspace for the Raspberry Pi 5 drone; this branch replaces its ROS 2
+packages with the ROS 1 code these drones already fly, copied from `~/aeromaze` (2026-12-15, aeromaze
+`1cb9c68` plus its uncommitted changes on drone0: the SAFMC route in `ego_exp.launch`, `mid360.yaml`).
 
-| Part | Path | What it is |
+| Part | Path | From |
 |---|---|---|
-| Exploration layer | `src/fsm_safmc_swarm` (**submodule**) | chooses where to look; see its own README |
-| LiDAR odometry | `src/FAST_LIO` | FAST-LIO for the Livox MID-360L, with the flight-controller frame output |
-| LiDAR driver | `src/livox_ros_driver2`, `deps/Livox-SDK2` | Livox driver and SDK |
-| Planners | `src/ego_planner` (used), `src/epic_planner` | |
-| Controller | `src/px4ctrl` | RC-switched controller on top of PX4 (through MAVROS) |
-| Messages, shim | `src/quadrotor_msgs`, `src/traj_utils`, `src/ros1_compat` | |
-| Scripts | `scripts/` | start and stop the stack, calibration, bench tests |
-| Settings | `config/` | `drone_config.yaml` (`drone_id`), MAVROS plugin lists |
+| Exploration layer | `src/fsm_safmc_swarm` (**submodule**, branch `noetic`) | its own README |
+| LiDAR odometry | `src/FAST_LIO` | `aeromaze/lidar_ws/src/FAST_LIO` |
+| LiDAR drivers, SDKs | `src/livox_ros_driver2`, `src/livox_ros_driver`, `src/Livox-SDK2`, `src/Livox-SDK` | `aeromaze/lidar_ws/src` |
+| Planner, `traj_server`, messages | `src/EGO-Planner-V2` | `aeromaze/planner_ws/src/EGO-Planner-V2` |
+| Controller | `src/px4ctrl` | `aeromaze/planner_ws/src/px4ctrl` |
+| Camera, detector | `src/usb_cam`, `src/marker_detection_ros` | `aeromaze/cam_ws/src` |
+
+Nothing outside `~/SAFMC` is used except ROS and system packages: `~/aeromaze` and `~/ros` are not
+touched, and this workspace does not extend them. Not copied: aeromaze's start scripts (`utils/`), MAVROS
+(apt `ros-noetic-mavros-msgs` is used; autostart still runs MAVROS from `~/ros`), the prior-map PCDs and
+the KISS-Matcher build output (both gitignored in aeromaze too).
 
 ## Get it
 
 ```bash
-git clone --recurse-submodules https://github.com/1007san/swarm_ws.git ~/swarm_ws
+git clone -b noetic --recurse-submodules https://github.com/1007san/swarm_ws.git ~/SAFMC/swarm_ws
 # already cloned without submodules:
-git -C ~/swarm_ws submodule update --init
+git -C ~/SAFMC/swarm_ws submodule update --init
 ```
-
-The scripts expect the workspace at `~/swarm_ws`.
 
 ## Build
 
-Install the Livox SDK once (CMake: build `deps/Livox-SDK2`, then `sudo make install`). Then, **without**
-sourcing any other workspace:
+The Livox SDKs must be installed system-wide once (`src/Livox-SDK2`, `src/Livox-SDK`: CMake, then
+`sudo make install`; already done on drone0). `catkin build` (catkin_tools), never `catkin_make`:
 
 ```bash
-source /opt/ros/jazzy/setup.bash && cd ~/swarm_ws
-MAKEFLAGS=-j2 colcon build --parallel-workers 1 --cmake-args -DCMAKE_BUILD_TYPE=Release -DROS_EDITION=ROS2 -DDISTRO_ROS=jazzy
+source /opt/ros/noetic/setup.bash && cd ~/SAFMC/swarm_ws
+catkin config --extend /opt/ros/noetic --cmake-args -DROS_EDITION=ROS1   # once
+catkin build -j4
+source devel/setup.bash
 ```
 
-Full parallelism runs out of memory on the Pi (the compiler gets killed).
+`livox_ros_driver2/package.xml` must be the ROS 1 one (`package_ROS1.xml`), as it is here.
 
-MAVROS is not part of this repo (`scripts/px4.sh` uses the apt package, or `~/mavros_ws` if asked to).
-The camera detector expects a Python environment at `~/aruco_venv` and a calibration file in `~/calib/`.
+## Run (bench, props off)
 
-## Scripts
+Each in its own terminal, after `source ~/SAFMC/swarm_ws/devel/setup.bash`. The aeromaze `lio.sh` also
+pins CPUs and sets real-time priorities; these plain commands do not.
 
-| Script | Does |
-|---|---|
-| `lio.sh` | LiDAR driver + FAST-LIO |
-| `px4.sh` | MAVROS |
-| `fsm.sh` | px4ctrl (refuses if FAST-LIO is not giving the flight-controller frame) |
-| `planner.sh` / `planner.sh goals` | EGO-Planner on preset waypoints / on goals from the explorer |
-| `aruco.sh` | ArUco detector on the USB camera |
-| `mapping.sh` | bench: LIO, detector and `map_node` |
-| `safmc.sh` | bench: the whole exploration stack, without MAVROS and px4ctrl |
-| `takeoff.sh`, `execute.sh`, `land.sh`, `marker_land.sh` | **flight**: these command the drone |
-| `byebye.sh` | stop the stack and restore system settings |
+```bash
+roscore
+roslaunch livox_ros_driver2 msg_MID360.launch
+roslaunch fast_lio mapping_mid360_noprior.launch    # map origin = where it starts; mapping_mid360.launch uses the prior map
+roslaunch fsm_safmc_swarm ego_goals.launch drone_id:=0
+roslaunch fsm_safmc_swarm fsm_safmc.launch drone_id:=0
+```
+
+FAST-LIO crashes on start if `src/FAST_LIO/Log/` is missing; it is kept in git (empty).
+The exploration layer's README has the bench checklist and the start/stop commands.
+
+## Changes to the copied code
+
+- `src/EGO-Planner-V2/planner/plan_manage/src/traj_server.cpp`: the external heading input and position
+  hold from `main`'s ROS 2 `traj_server` (`/fsm_safmc/yaw_ref`), which `fsm_safmc_swarm` needs.
+- `src/FAST_LIO/launch/mapping_mid360_noprior.launch`: from `~/SAFMC/lio/` (FAST-LIO without the prior map).
 
 ## Safety
 
-- `takeoff.sh` **arms** the drone. Bench work is done with props off and px4ctrl not running.
-- Another computer on the same network and ROS domain can exchange messages with this one. For bench
-  work: `export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`. The flight scripts do not set this.
+- px4ctrl arms only on the RC switch; bench work is done with props off and px4ctrl not running.
+- Another computer that points `ROS_MASTER_URI` at this drone can exchange messages with it.
 
 ## Known faults
 
 - **EGO-Planner can freeze** in its path optimiser (`traj_opt/include/optimizer/lbfgs.hpp`: the step
-  counter only advances when `ys > DBL_EPSILON`, so the 200-step limit can be bypassed). Seen in 2 of 3
-  bench runs with goals. Not fixed. Affects preset-waypoint flights too (same code).
-- The Pi runs at 81-82 °C on the bench without a fan while the full stack is up.
-
-## Third-party code
-
-Stored as plain files, with local changes. FAST-LIO's demo media are left out.
-
-| Component | Taken from | Commit |
-|---|---|---|
-| FAST-LIO | hku-mars/FAST_LIO, branch `ROS2` | `cc3c9e8` |
-| ikd-Tree | hku-mars/ikd-Tree | `e2e3f4e` |
-| livox_ros_driver2 | Livox-SDK/livox_ros_driver2 | `2144554` |
-| Livox-SDK2 | Livox-SDK/Livox-SDK2 | `c0796f0` |
-
-FAST-LIO, the driver and the SDK keep their licence files; the ikd-Tree copy came without one.
+  counter only advances when `ys > DBL_EPSILON`, so the 200-step limit can be bypassed).

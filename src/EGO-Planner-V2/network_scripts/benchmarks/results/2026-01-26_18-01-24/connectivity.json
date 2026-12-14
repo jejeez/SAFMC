@@ -1,0 +1,56 @@
+{
+  "test": "connectivity",
+  "timestamp": "2026-01-26T18:01:26+08:00",
+  "config": {
+    "ping_count": 100,
+    "ping_interval": 0.05,
+    "thresholds": {
+      "rtt_good_ms": 5,
+      "rtt_warn_ms": 20,
+      "loss_good_pct": 0,
+      "loss_warn_pct": 1
+    }
+  },
+  "overall_status": "CRITICAL",
+  "results": {
+    "Alice": {
+      "ip": "192.168.200.1",
+      "reachable": true,
+      "rtt_min_ms": 0,
+      "rtt_avg_ms": 0,
+      "rtt_max_ms": 0,
+      "rtt_stddev_ms": 0,
+      "packet_loss_pct": 100,
+      "packets_sent": 100,
+      "rtt_status": "HEALTHY",
+      "loss_status": "CRITICAL",
+      "status": "CRITICAL"
+    },
+    "Bonnie": {
+      "ip": "192.168.200.2",
+      "reachable": true,
+      "rtt_min_ms": 0,
+      "rtt_avg_ms": 0,
+      "rtt_max_ms": 0,
+      "rtt_stddev_ms": 0,
+      "packet_loss_pct": 100,
+      "packets_sent": 100,
+      "rtt_status": "HEALTHY",
+      "loss_status": "CRITICAL",
+      "status": "CRITICAL"
+    },
+    "Celine": {
+      "ip": "192.168.200.3",
+      "reachable": true,
+      "rtt_min_ms": 0,
+      "rtt_avg_ms": 0,
+      "rtt_max_ms": 0,
+      "rtt_stddev_ms": 0,
+      "packet_loss_pct": 100,
+      "packets_sent": 100,
+      "rtt_status": "HEALTHY",
+      "loss_status": "CRITICAL",
+      "status": "CRITICAL"
+    }
+  }
+}

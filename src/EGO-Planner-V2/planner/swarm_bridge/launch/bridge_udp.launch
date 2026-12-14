@@ -1,0 +1,45 @@
+<launch>
+
+  <arg name="drone_id"/>
+  <arg name="broadcast_ip"/>
+
+  <!-- Unicast mode: send to specific peers instead of broadcast -->
+  <arg name="use_unicast" default="false"/>
+  <arg name="peer_count" default="0"/>
+  <arg name="peer_ip_0" default=""/>
+  <arg name="peer_ip_1" default=""/>
+  <arg name="peer_ip_2" default=""/>
+  <arg name="peer_ip_3" default=""/>
+  <arg name="peer_ip_4" default=""/>
+  <arg name="peer_ip_5" default=""/>
+  <arg name="peer_ip_6" default=""/>
+
+  <node pkg="swarm_bridge" name="drone_$(arg drone_id)_bridge_node" type="bridge_node_udp" output="screen">
+
+    <remap from="~my_odom" to="/Odometry_hf"/>
+    <remap from="/goal_brig2plner" to="/goal_with_id"/>
+
+    <param name="broadcast_ip" value="$(arg broadcast_ip)" type="string"/>
+    <param name="drone_id" value="$(arg drone_id)"/>
+    <param name="odom_max_freq" value="10"/> # original 70
+
+    <!-- Unicast configuration -->
+    <param name="use_unicast" value="$(arg use_unicast)"/>
+    <param name="peer_count" value="$(arg peer_count)"/>
+    <param name="peer_ip_0" value="$(arg peer_ip_0)"/>
+    <param name="peer_ip_1" value="$(arg peer_ip_1)"/>
+    <param name="peer_ip_2" value="$(arg peer_ip_2)"/>
+    <param name="peer_ip_3" value="$(arg peer_ip_3)"/>
+    <param name="peer_ip_4" value="$(arg peer_ip_4)"/>
+    <param name="peer_ip_5" value="$(arg peer_ip_5)"/>
+    <param name="peer_ip_6" value="$(arg peer_ip_6)"/>
+
+  </node>
+
+  <node pkg="swarm_bridge" name="traj2odom_node" type="traj2odom_node" output="screen">
+
+    <param name="odom_hz" value="5" /> # original 30
+
+  </node>
+
+</launch>

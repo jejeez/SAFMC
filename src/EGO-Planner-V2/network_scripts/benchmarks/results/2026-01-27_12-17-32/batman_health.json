@@ -1,0 +1,35 @@
+{
+  "test": "batman_health",
+  "timestamp": "2026-01-27T12:28:38+08:00",
+  "config": {
+    "thresholds": {
+      "tq_good": 200,
+      "tq_warn": 150,
+      "tq_fail": 100
+    }
+  },
+  "overall_status": "HEALTHY",
+  "gcs_status": {
+    "module_loaded": true,
+    "bat0_up": true,
+    "bat0_ip": "192.168.200.20"
+  },
+  "interfaces": [{"interface": "wlp0s20f3:", "status": "active"}],
+  "neighbors": {
+    "count": 2,
+    "list": [{"mac": "adv", "drone": "unknown", "last_seen": "2021.3,", "interface": "[B.A.T.M.A.N."},{"mac": "70:a6:cc:0d:b3:71", "drone": "unknown", "last_seen": "0.140s", "interface": "wlp0s20f3"}]
+  },
+  "originators": {
+    "count": 0,
+    "tq_min": 0,
+    "tq_max": 0,
+    "tq_avg": 0,
+    "list": []
+  },
+  "statistics": {
+    "tx_packets": 54415,
+    "rx_packets": 258873,
+    "mgmt_tx": 1739,
+    "mgmt_rx": 1706
+  }
+}

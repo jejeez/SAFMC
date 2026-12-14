@@ -1,0 +1,31 @@
+{
+  "test": "throughput_tcp",
+  "timestamp": "2026-01-26T18:02:27+08:00",
+  "config": {
+    "duration_seconds": 10,
+    "thresholds": {
+      "good_mbps": 15,
+      "warn_mbps": 8,
+      "fail_mbps": 2
+    }
+  },
+  "overall_status": "DEGRADED",
+  "results": {
+    "Alice": {
+      "ip": "192.168.200.1",
+      "upload_mbps": 5.24,
+      "upload_retransmits": 0,
+      "download_mbps": 4.36,
+      "avg_mbps": 4.80,
+      "status": "DEGRADED"
+    },
+    "Bonnie": {
+      "ip": "192.168.200.2",
+      "upload_mbps": 9.39,
+      "upload_retransmits": 0,
+      "download_mbps": 6.52,
+      "avg_mbps": 7.95,
+      "status": "DEGRADED"
+    }
+  }
+}

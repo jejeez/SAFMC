@@ -1,0 +1,52 @@
+{
+  "test": "concurrent_load",
+  "timestamp": "2026-01-27T12:29:32+08:00",
+  "config": {
+    "duration_seconds": 20,
+    "odom_hz": 70,
+    "traj_hz": 2,
+    "odom_size_bytes": 200,
+    "num_drones": 3,
+    "total_rate_pps": 210,
+    "expected_packets_per_drone": 1400,
+    "thresholds": {
+      "delivery_good_pct": 99,
+      "delivery_warn_pct": 95
+    }
+  },
+  "overall_status": "CRITICAL",
+  "summary": {
+    "total_expected": 4200,
+    "total_received": 38,
+    "overall_delivery_pct": .90
+  },
+  "results": {
+    "Alice": {
+      "ip": "192.168.200.1",
+      "expected_packets": 1400,
+      "received_packets": 38,
+      "delivery_pct": 2.71,
+      "loss_pct": 97.29,
+      "sequence_gaps": 0,
+      "status": "CRITICAL"
+    },
+    "Bonnie": {
+      "ip": "192.168.200.2",
+      "expected_packets": 1400,
+      "received_packets": 0,
+      "delivery_pct": 0,
+      "loss_pct": 100,
+      "sequence_gaps": 0,
+      "status": "CRITICAL"
+    },
+    "Celine": {
+      "ip": "192.168.200.3",
+      "expected_packets": 1400,
+      "received_packets": 0,
+      "delivery_pct": 0,
+      "loss_pct": 100,
+      "sequence_gaps": 0,
+      "status": "CRITICAL"
+    }
+  }
+}

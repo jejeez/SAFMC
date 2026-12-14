@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>marker_detection_ros</name>
+  <version>0.1.0</version>
+  <description>ROS1 package for YOLO + SignpostCNN signpost detection and coarse 3D localization.</description>
+
+  <maintainer email="jeff@example.com">jeff</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <depend>roslib</depend>
+  <depend>rospy</depend>
+  <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>cv_bridge</depend>
+  <exec_depend>usb_cam</exec_depend>
+  <exec_depend>image_view</exec_depend>
+
+  <export />
+</package>
