@@ -1,0 +1,9 @@
+flight_complex2.bin: 273.4 s flown, done True, coverage 99.71 %, {'switches': 27, 'covered': 2, 'reached': 42, 'became_invalid': 2, 'turn_stops': 16, 'waypoints': 160}
+complex 2: walls 12, pillars 6, finished True at 273.4 s, 99.71 %, path 217.3 m, close passes 0, goal shifts 0, never covered 5.1 m2 (counted 0.9)
+/home/swarm/swarm_ws/results/step4/complex_seed2.png
+flight_complex1.bin: 282.5 s flown, done True, coverage 99.84 %, {'switches': 34, 'covered': 9, 'reached': 34, 'became_invalid': 3, 'turn_stops': 13, 'waypoints': 150}
+complex 1: walls 12, pillars 6, finished True at 282.5 s, 99.84 %, path 212.5 m, close passes 0, goal shifts 0, never covered 4.2 m2 (counted 0.5)
+/home/swarm/swarm_ws/results/step4/complex_seed1.png
+flight_complex5.bin: 257.3 s flown, done True, coverage 99.69 %, {'switches': 26, 'covered': 4, 'reached': 44, 'became_invalid': 3, 'turn_stops': 12, 'waypoints': 143}
+complex 5: walls 12, pillars 6, finished True at 257.3 s, 99.69 %, path 208.2 m, close passes 0, goal shifts 0, never covered 4.6 m2 (counted 0.9)
+/home/swarm/swarm_ws/results/step4/complex_seed5.png

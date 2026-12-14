@@ -1,0 +1,15 @@
+foxglove_bridge:
+  ros__parameters:
+    port: 8765
+    address: 0.0.0.0
+    num_threads: 1
+    send_buffer_limit: 4000000          # bytes per client; drops messages on a slow Wi-Fi link instead of queueing
+    use_compression: false              # saves Pi CPU
+    capabilities: [connectionGraph]     # read-only: no clientPublish, services, parameters
+    client_topic_whitelist: ['^$']
+    topic_whitelist: ['^/cloud_registered$', '^/cloud_registered_body$', '^/Laser_map$', '^/path$',
+                      '^/Odometry$', '^/tf$', '^/tf_static$',
+                      '^/mavros/imu/data$', '^/mavros/local_position/pose$', '^/mavros/vision_pose/pose$',
+                      '^/mavros/state$']
+    service_whitelist: ['^$']
+    param_whitelist: ['^$']

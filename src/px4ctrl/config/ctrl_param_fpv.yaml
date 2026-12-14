@@ -1,0 +1,109 @@
+# ROS 2 version of aeromaze planner_ws/src/px4ctrl/config/ctrl_param_fpv.yaml.
+# Values copied unchanged (same airframe); only re-nested under px4ctrl/ros__parameters.
+px4ctrl:
+  ros__parameters:
+    #########################################################################
+    # ⭐⭐⭐  Set parameters carefully for satisfied performance!   ⭐⭐⭐ #
+    #########################################################################
+
+    mass        : 1.0124 # pi2-swarm 2026-11-25 with flight battery, 1012.4 g (pi1 1.171)
+    gra         : 9.781 
+    pose_solver : 1    # 1:From ZhepeiWang, 2:From rotor-drag    
+    ctrl_freq_max   : 200.0
+    max_manual_vel: 2.0
+    max_angle: 80  # Attitude angle limit in degree. A negative value means no limit.
+    low_voltage: 19.2 # 6S battery
+    vel_lpf_hz: 5.0 # pi2-swarm 2026-12-10: low-pass (Hz) on the controller's feedback velocity, 0 = off (vibration: lio vz noise 2-3x)
+    # pi2-swarm 2026-12-10: feedback velocity from the FCU EKF (/mavros/local_position/odom) instead of lio.
+    # log10: lio velocity ~200 ms late vs the FCU IMU/EKF -> z loop phase margin ~10 deg -> height bobbing ~0.6 Hz.
+    # EKF ~25 ms -> ~45 deg (model). Position stays lio. Falls back to lio (latched until MANUAL_CTRL) if the EKF
+    # odom/estimator_status go stale or EKF vs lio differ (pos 0.5 m, yaw 10 deg, vel 1 m/s). false = old behaviour.
+    vel_from_fcu: false
+    # 相机频率检查 (/usb_cam/image_raw < 2 Hz 就每秒警告). cam.sh 现在用 gstreamer 直接录像, 不经过 ROS,
+    # 没人发这个话题, 所以关掉; 以后换回 ROS 相机节点再打开.
+    check_camera_frequency: false
+
+    rc_reverse: # *
+        roll: false
+        pitch: false   # pi2-swarm 2026-11-25: FCU RC2_REV -1 (as aeromaze; pi1 +1 needed true). Confirm in props-off RC test
+        yaw: false
+        throttle: true
+
+    # RC switch channels, 1-based (aeromaze: mode 7, gear 8). pi1-swarm 2026-11-20: the user moved PX4
+    # arm to CH7 and flight mode to CH8, so px4ctrl uses ONE switch, CH16, for both: CH16 high = AUTO_HOVER
+    # with planner commands allowed (the planner trigger, execute.sh / explore.sh, is the hand-over gate).
+    rc_channel:
+        mode: 6   # 2026-12-09 new TX: px4ctrl switch CH6 (was 8; CH8 is now PX4 kill)
+        gear: 6   # was 8
+
+    auto_takeoff_land:
+        enable: true
+        enable_auto_arm: true
+        no_RC: false
+        takeoff_height: 0.5 # m (pi2-swarm 2026-12-15: flying height; was 1.0)
+        takeoff_land_speed: 0.2 # m/s
+
+    thrust_model: # The model that maps thrust signal u(0~1) to real thrust force F(Unit:N): F=K1*Voltage^K2*(K3*u^2+(1-K3)*u). 
+        print_value: true # pi1-swarm 2026-11-25 logs estimated hover_percentage 2 Hz. was false # display the value of “thr_scale_compensate” or “hover_percentage” during thrust model estimating.
+        accurate_thrust_model: false  # pi1-swarm 2026-11-25: was true (aeromaze K1/K2 ~17% low, RLS scale clamp 0.85-1.15 too narrow; log_55). This can always enabled if don't require accurate control performance :-)
+        noisy_imu: false
+        rho2: 0.9995 # pi2-swarm 2026-12-10: hover-thrust RLS forgetting factor (upstream const 0.998 = ~2.5-5 s memory; 0.9995 = ~4x longer, less wander from accel vibration)
+        # accurate thrust mapping parameters
+        K1: 0.5483 #0.5483  # Needs precise calibration! 0.5483 is the value for old black battery.0.5114 is the value for new white battery.
+        K2: 1.3081 #1.3081 # Needs precise calibration!  1.3081 is the value for old black battery.1.3253 is the value for new white battery.
+        K3: 0.0 # Needs precise calibration! K3 equals THR_MDL_FAC in https://docs.L_Ctrl.io/master/en/config_mc/pid_tuning_guide_multicopter.html.
+        # approximate thrust mapping parameters
+        hover_percentage: 0.34 # pi2-swarm 2026-11-25 measured 0.338 (log_28, ~24 V); RLS refines from takeoff
+
+    gain: 
+        # Cascade PID controller. Recommend to read the code.
+        Kp0: 1.0 # pi2-swarm 2026-12-10: 1.2 -> 1.0 (log9 0.76 Hz pitch-sp wobble dragging thrust); pi2-swarm 2026-11-25: 2.5 -> 1.2 (log_29 0.7 Hz wobble in px4ctrl att sp); pi1 4.5 -> 2.5
+        Kp1: 1.0 # pi2-swarm 2026-12-10: 1.2 -> 1.0; pi2 was 2.5
+        Kp2: 2.0
+
+        Kv0: 1.8 # pi2-swarm 2026-12-10: 2.2 -> 1.8 (damping Kv/2sqrt(Kp) 0.9); pi2-swarm 2026-11-25: 3.0 -> 2.2 (damping Kv/2sqrt(Kp) ~1.0); pi1 5.5 -> 3.0
+        Kv1: 1.8 # pi2-swarm 2026-12-10: 2.2 -> 1.8; pi2 was 3.0
+        Kv2: 3.0
+
+        # ↓↓↓ No use now --
+        Kvi0: 0.0
+        Kvi1: 0.0
+        Kvi2: 0.0
+        Kvd0: 0.0
+        Kvd1: 0.0
+        Kvd2: 0.0
+        # ↓↓↓ Only used in rate control mode.
+        KAngR: 20.0
+        KAngP: 20.0
+        KAngY: 4.0
+
+    rotor_drag:  
+        x: 0.0  # The reduced acceleration on each axis caused by rotor drag. Unit:(m*s^-2)/(m*s^-1).
+        y: 0.0  # Same as above
+        z: 0.0  # Same as above
+        k_thrust_horz: 0.0 # Set to 0 recommended... --
+
+    msg_timeout:
+        odom: 0.5
+        rc:   0.5
+        cmd:  0.5
+        imu:  0.5
+        bat:  0.5
+
+    eso_control:
+        omega: 8.0
+        enable: false
+        limit_xy: 2.0
+        limit_z: 2.0
+
+    FeedForward:
+        max_acc_x_error: 1.0
+        max_acc_y_error: 1.0
+        max_acc_z_error: 1.0
+
+        max_vel_x_error: 1.0
+        max_vel_y_error: 1.0
+        max_vel_z_error: 1.0
+
+
+

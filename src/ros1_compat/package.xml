@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>ros1_compat</name>
+  <version>0.0.1</version>
+  <description>Header-only roscpp-style shim (NodeHandle, Publisher, Subscriber, Timer, Time, CallbackQueue semantics) on rclcpp, for porting the aeromaze EGO-Planner-V2 to ROS 2.</description>
+  <maintainer email="swarm@example.com">swarm</maintainer>
+  <license>GPLv3</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>builtin_interfaces</depend>
+  <depend>boost</depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

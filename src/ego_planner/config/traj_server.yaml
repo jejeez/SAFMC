@@ -1,0 +1,14 @@
+# Generated from aeromaze plan_manage/launch/ego_exp.launch + advanced_param_exp.xml (drone_id 0).
+# Same values; ROS 1 'grid_map/resolution' is ROS 2 'grid_map.resolution'.
+/**:
+  ros__parameters:
+    traj_server:
+      enable_anticipatory_yaw: true
+      time_forward: 1.0
+      # A heading from fsm_safmc_swarm's explorer. Only acts while one keeps arriving.
+      external_yaw_topic: "/fsm_safmc/yaw_ref"
+      external_yaw_timeout: 0.5       # s
+      external_yaw_rate: 45.0         # deg/s
+      external_yaw_from_travel: 100.0 # deg, while moving
+      hold_max_error: 0.5             # m; further than this from the held point = hold where the drone is
+      odom_topic: "/Odometry_hf"

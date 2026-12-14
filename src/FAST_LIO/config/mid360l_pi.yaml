@@ -1,0 +1,88 @@
+# FAST-LIO (ROS 2, aeromaze FCU port) for pi2-swarm (Pi 5) with a Livox MID-360L.
+# Created 2026-11-25 from pi1-swarm's mid360s_pi.yaml. Only the lidar-IMU extrinsic and the FCU block differ.
+# Based on aeromaze config/mid360.yaml + mapping_mid360.launch params. Pi-specific choices are marked [Pi].
+#   ros2 launch fast_lio mapping.launch.py config_path:=$HOME/swarm_ws/src/FAST_LIO/config \
+#        config_file:=mid360l_pi.yaml rviz:=false
+/**:
+    ros__parameters:
+        feature_extract_enable: false
+        point_filter_num: 3          # aeromaze: 3 (keep every 3rd point)
+        max_iteration: 3             # aeromaze: 3
+        filter_size_surf: 0.3        # aeromaze: 0.3. [Pi] raise to 0.4-0.5 if CPU is short
+        filter_size_map: 0.3         # aeromaze: 0.3
+        cube_side_length: 1000.0
+        runtime_pos_log_enable: false
+        map_file_path: ""
+
+        common:
+            lid_topic:  "/livox/lidar"
+            imu_topic:  "/livox/imu"
+            time_sync_en: false
+            time_offset_lidar_to_imu: 0.0
+
+        preprocess:
+            lidar_type: 1            # Livox CustomMsg
+            scan_line: 4
+            blind: 0.5
+            timestamp_unit: 3        # ns
+            scan_rate: 10
+
+        mapping:
+            acc_cov: 0.1
+            gyr_cov: 0.1
+            b_acc_cov: 0.0001
+            b_gyr_cov: 0.0001
+            fov_degree: 360.0
+            det_range: 100.0
+            extrinsic_est_en: false
+            # Lidar -> its built-in IMU (FAST-LIO convention: lidar origin in the IMU frame = -(IMU in lidar frame)).
+            # MID-360L manual (2026-10-13, sec. IMU Data): IMU at x=23.68, y=-22.05, z=-43.86 mm in the point-cloud
+            # frame, axes parallel. NOT the MID-360/360S value (11.0, 23.29, -44.12 mm -> [-0.011, -0.02329, 0.04412]).
+            extrinsic_T: [ -0.02368, 0.02205, 0.04386 ]
+            extrinsic_R: [ 1., 0., 0.,
+                           0., 1., 0.,
+                           0., 0., 1. ]
+
+            # FCU output (aeromaze port). Calibrated 2026-11-25 for pi2-swarm: QGC accel + Level Horizon
+            # (SENS_BOARD_ROT 8, X/Y_OFF 0.52/0.79), then 3 fresh lio + calib_tilt.py: roll 0.58/0.41/0.24,
+            # pitch 18.99/18.91/18.05 -> mean roll 0.41 pitch 18.65 (spread 0.34/0.94), mount yaw assumed 0.
+            # T: lidar optical centre (0.0872, 0.0084, 0.0795) m in the FCU frame = pi1's calibrated mount
+            # (user: same mount position) + the MID-360L IMU offset rotated by R. Redo calib_tilt whenever
+            # Level Horizon, the mount, the FCU mounting or the landing pads change. Keep EKF2_EV_POS_* 0.
+            # 2026-12-09 NEW FCU BOARD (GUID ...510f003f0026, SENS_BOARD_ROT 0, X/Y_OFF 1.74/-1.42 after QGC accel+level):
+            # 3 fresh lio + calib_tilt.py: roll 1.36/1.51/1.81, pitch 18.99/19.01/18.84 -> mean roll 1.56 pitch 18.95
+            # (spread 0.45/0.17). Old board values (ROT 8): Ry(18.65) Rx(0.41), T (0.0956,-0.0133,0.0302).
+            transform_to_fcu_frame: true
+            extrinsic_T_fcu: [ 0.0951, -0.0125, 0.0298 ]   # p_F_L: lidar-IMU origin in the FCU frame (FLU, m)
+            extrinsic_R_fcu: [  0.945821,  0.008839,  0.324568,  # R_F_L = Ry(18.95) Rx(+1.56)
+                                0.000000,  0.999629, -0.027224,
+                               -0.324688,  0.025749,  0.945471 ]
+            fcu_world_frame_id: "map"
+            fcu_body_frame_id: "fcu"
+
+        publish:
+            path_en: false               # [Pi] grows without bound; turn on for RViz debugging only
+            effect_map_en: false
+            map_en: false                # [Pi] /Laser_map re-sends the whole accumulated map every second
+            scan_publish_en: true        # /cloud_registered (map frame) for the planner
+            dense_publish_en: true       # aeromaze: true (all undistorted points, not the voxel-downsampled ones)
+            scan_bodyframe_pub_en: false
+            vision_pose_en: true         # /mavros/vision_pose/pose (pose only, aeromaze)
+            vision_pose_max_hz: 30.0     # [Pi] cap (aeromaze: every scan = 100 Hz). ROS 2 mavros costs ~0.35 %
+                                         # of a core per pose/s here; EKF2 needs ~30-50 Hz. <= 0 = every scan.
+            fixed_odom_covariance_en: true
+            fixed_pose_covariance_diag:  [0.1, 0.1, 0.1, 0.2, 0.2, 0.2]
+            fixed_twist_covariance_diag: [0.10, 0.10, 0.10, 0.05, 0.05, 0.05]
+            hf_odom_en: true             # /Odometry_hf at IMU rate (200 Hz), forward-propagated from the
+                                         # last scan update (aeromaze). /Odometry is unaffected.
+            hf_max_dt: 0.5               # (s) max single propagation step; a bigger IMU gap holds the state
+            hf_max_dr_s: 1.0             # (s) max dead-reckoning since the last real scan: then /Odometry_hf
+                                         # goes silent so the px4ctrl odom timeout fires. Must be > hf_max_dt.
+
+        initialization:
+            init_time_s: 0.5             # aeromaze: collect this much of scans before building the first map
+                                         # (upstream: 1 scan). Keep the drone still at start-up.
+
+        pcd_save:
+            pcd_save_en: false
+            interval: -1

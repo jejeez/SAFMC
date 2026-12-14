@@ -1,0 +1,4 @@
+# pi2-swarm drone config (ROS 2 port). Counterpart of aeromaze drone_config/drone_config.yaml.
+# drone_id: 0-5. Sets the planner's node/topic names (drone_<id>_...) and manager.drone_id.
+# pi2-swarm is drone 1 (2026-11-25; pi1-swarm is 0).
+drone_id: 1
