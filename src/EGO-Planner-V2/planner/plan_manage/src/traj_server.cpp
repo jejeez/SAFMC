@@ -3,6 +3,7 @@
 #include <optimizer/poly_traj_utils.hpp>
 #include <quadrotor_msgs/PositionCommand.h>
 #include <std_msgs/Empty.h>
+#include <std_msgs/Float64.h>
 #include <visualization_msgs/Marker.h>
 #include <ros/ros.h>
 #include <geometry_msgs/PointStamped.h>
@@ -46,6 +47,48 @@ Eigen::Vector3d wp_pos_(0, 0, 0);
 // yaw control
 double last_yaw_, last_yawdot_, slowly_flip_yaw_target_, slowly_turn_to_center_target_;
 double time_forward_;
+
+// ---- fsm_safmc_swarm (its plan.md section 8): a heading from the explorer ------------------------
+// While a wanted heading keeps arriving, it replaces "face the velocity", and after a trajectory ends
+// the position is held so that the drone can turn on the spot. With none arriving (preset waypoint
+// flights) traj_server behaves as before.
+double ext_yaw_ = 0.0, ext_yaw_timeout_ = 0.5, ext_yaw_rate_ = 45.0, ext_yaw_from_travel_ = 100.0;
+double hold_max_error_ = 0.5, odom_yaw_ = 0.0;
+ros::Time ext_yaw_time_(0), odom_time_(0);
+Eigen::Vector3d odom_pos_(0, 0, 0), hold_pos_(0, 0, 0);
+bool holding_ = false, have_cmd_ = false;
+bool ext_led_ = false;   // the explorer has steered the heading of the motion now being flown
+
+double wrapYaw(double a) { return std::atan2(std::sin(a), std::cos(a)); }
+
+void extYawCallback(const std_msgs::Float64::ConstPtr &msg) {
+	if (!std::isfinite(msg->data)) return;
+	ext_yaw_      = msg->data;
+	ext_yaw_time_ = ros::Time::now();
+}
+
+void odomCallback(const nav_msgs::Odometry::ConstPtr &msg) {
+	const auto &p = msg->pose.pose.position;
+	const auto &q = msg->pose.pose.orientation;
+	odom_pos_     = Eigen::Vector3d(p.x, p.y, p.z);
+	odom_yaw_     = std::atan2(2.0 * (q.x * q.y + q.z * q.w), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+	odom_time_    = ros::Time::now();
+}
+
+// One step toward the wanted heading. While moving, never further than ext_yaw_from_travel_ from the
+// direction actually flown: the tilted LiDAR cannot see obstacles at its own height behind it.
+std::pair<double, double> followYaw(double wanted, const Eigen::Vector3d &vel, double dt) {
+	if (vel.head<2>().norm() > 0.2) {
+		const double travel = std::atan2(vel(1), vel(0));
+		const double limit  = ext_yaw_from_travel_ * M_PI / 180.0;
+		wanted = travel + std::max(-limit, std::min(limit, wrapYaw(wanted - travel)));
+	}
+	const double step = ext_yaw_rate_ * M_PI / 180.0 * dt;
+	const double d    = std::max(-step, std::min(step, wrapYaw(wanted - last_yaw_)));
+	last_yaw_         = wrapYaw(last_yaw_ + d);
+	last_yawdot_      = d / dt;
+	return std::make_pair(last_yaw_, last_yawdot_);
+}
 
 void heartbeatCallback(std_msgs::EmptyPtr msg) {
 	heartbeat_time_ = ros::Time::now();
@@ -194,6 +237,7 @@ void publish_cmd(Vector3d p, Vector3d v, Vector3d a, Vector3d j, double y, doubl
 	cmd.yaw			   = y;
 	cmd.yaw_dot		   = yd;
 	pos_cmd_pub.publish(cmd);
+	have_cmd_ = true;
 
 
 	
@@ -217,15 +261,33 @@ void publish_cmd(Vector3d p, Vector3d v, Vector3d a, Vector3d j, double y, doubl
 	debug_vel_cmd_pub.publish(debug_vel_cmd);
 }
 
+// Stay at the end of the last trajectory (or, before the first one, where the drone is) and turn.
+void holdPosition(const ros::Time &now, double dt) {
+	if ((now - heartbeat_time_).toSec() > 0.5 || (now - odom_time_).toSec() > 0.2) {
+		holding_ = false;
+		return;
+	}
+	if (!holding_) {
+		holding_  = true;
+		hold_pos_ = have_cmd_ ? last_pos_ : odom_pos_;
+		last_yaw_ = odom_yaw_;
+	}
+	// Never ask for a jump: a drone that is no longer near the held point (flown by hand meanwhile)
+	// is held where it is now.
+	if ((odom_pos_ - hold_pos_).norm() > hold_max_error_) {
+		hold_pos_ = odom_pos_;
+		last_yaw_ = odom_yaw_;
+	}
+	const auto yaw = followYaw(ext_yaw_, Eigen::Vector3d::Zero(), dt);
+	publish_cmd(hold_pos_, Vector3d::Zero(), Vector3d::Zero(), Vector3d::Zero(), yaw.first, yaw.second);
+}
+
 void cmdCallback(const ros::TimerEvent &e) {
 	/* no publishing before receive traj_ and have heartbeat */
 	if (heartbeat_time_.toSec() <= 1e-5) {
 		// ROS_ERROR_ONCE("[traj_server] No heartbeat from the planner received");
 		return;
 	}
-	if (!receive_traj_)
-		return;
-
 	ros::Time time_now = ros::Time::now();
 	static ros::Time time_last = ros::Time::now();
 	double dt = (time_now - time_last).toSec();
@@ -233,6 +295,15 @@ void cmdCallback(const ros::TimerEvent &e) {
 	if (dt > 0.05 || dt <= 0.0) {
         dt = 0.01; 
     }
+	const bool ext = ext_yaw_time_.toSec() > 0.0 && (time_now - ext_yaw_time_).toSec() < ext_yaw_timeout_;
+
+	if (!receive_traj_) {
+		if (ext)
+			holdPosition(time_now, dt);
+		else
+			holding_ = false;
+		return;
+	}
 
 	if ((time_now - heartbeat_time_).toSec() > 0.5) {
 		ROS_ERROR("[traj_server] Lost heartbeat from the planner, is it dead?");
@@ -258,7 +329,11 @@ void cmdCallback(const ros::TimerEvent &e) {
 		jer = traj_->getJer(t_cur);
 
 		/*** calculate yaw ***/
-		yaw_yawdot = calculate_yaw(t_cur, pos, dt);
+		holding_   = false;
+		// If the explorer goes quiet ("stop") while a path is still being flown, keep its last heading to
+		// the end: the own heading below may turn at up to 180 deg/s.
+		ext_led_   = ext_led_ || ext;
+		yaw_yawdot = ext_led_ ? followYaw(ext_yaw_, vel, dt) : calculate_yaw(t_cur, pos, dt);
 		/*** calculate yaw ***/
 
 		//time_last = time_now;
@@ -355,6 +430,13 @@ void cmdCallback(const ros::TimerEvent &e) {
 		publish_cmd(pos, vel, acc, jer, yaw_yawdot.first, yaw_yawdot.second);
 	}
 #endif
+
+	if (!(t_cur < traj_duration_ && t_cur >= 0.0))
+		ext_led_ = false;
+	if (ext && !(t_cur < traj_duration_ && t_cur >= 0.0))
+		holdPosition(time_now, dt);
+	else if (!ext)
+		holding_ = false;
 }
 
 int main(int argc, char **argv) {
@@ -376,6 +458,16 @@ int main(int argc, char **argv) {
 	debug_vel_cmd_pub = nh.advertise<geometry_msgs::PointStamped>("/debug_vel_cmd", 50);
 
 	ros::Timer cmd_timer = nh.createTimer(ros::Duration(0.005), cmdCallback);
+
+	std::string ext_yaw_topic, odom_topic;
+	nh.param("traj_server/external_yaw_topic", ext_yaw_topic, std::string("/fsm_safmc/yaw_ref"));
+	nh.param("traj_server/external_yaw_timeout", ext_yaw_timeout_, 0.5);
+	nh.param("traj_server/external_yaw_rate", ext_yaw_rate_, 45.0);
+	nh.param("traj_server/external_yaw_from_travel", ext_yaw_from_travel_, 100.0);
+	nh.param("traj_server/hold_max_error", hold_max_error_, 0.5);
+	nh.param("traj_server/odom_topic", odom_topic, std::string("/Odometry_hf"));
+	ros::Subscriber ext_yaw_sub = nh.subscribe(ext_yaw_topic, 5, extYawCallback);
+	ros::Subscriber odom_sub = nh.subscribe(odom_topic, 5, odomCallback);
 
 	nh.param("traj_server/time_forward", time_forward_, -1.0);
 	nh.param("traj_server/enable_anticipatory_yaw", enable_anticipatory_yaw_, false);
