@@ -62,6 +62,16 @@ The exploration layer's README has the bench checklist and the start/stop comman
 - `src/EGO-Planner-V2/planner/plan_manage/src/traj_server.cpp`: the external heading input and position
   hold from `main`'s ROS 2 `traj_server` (`/fsm_safmc/yaw_ref`), which `fsm_safmc_swarm` needs.
 - `src/FAST_LIO/launch/mapping_mid360_noprior.launch`: from `~/SAFMC/lio/` (FAST-LIO without the prior map).
+- Build fixes, because MAVROS source is not in this workspace and one `catkin build` has to do: px4ctrl
+  finds `mavros_msgs` (all it includes) instead of `mavros`, and `EIGEN3_INCLUDE_DIR` (its
+  `EIGEN_INCLUDE_DIRS` was never set); `odom_visualization` declares its `quadrotor_msgs` dependency.
+
+## Checked on drone0 (2026-12-15)
+
+All 30 packages build; the 74 tests of `fsm_safmc_swarm` pass. Its `scripts/sim/sitl.sh` (made-up drone,
+own roscore) flew 63 m in 150 s and covered 61 % of the floor through map_node, explorer_node, EGO-Planner
+and this traj_server, the nose following the explorer's heading; with faults (camera silent, stop/start,
+odometry lost) every hold and stop behaved. Not yet run with the real LiDAR, camera or px4ctrl.
 
 ## Safety
 
