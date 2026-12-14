@@ -1,0 +1,18 @@
+<launch>
+<!-- SAFMC (2026-12-14): FAST-LIO MID360 WITHOUT the prior map (map origin = where LIO starts).
+     Same as ~/aeromaze/lidar_ws/src/FAST_LIO/launch/mapping_mid360.launch: loads the SAME mid360.yaml
+     (extrinsics, FCU-frame output, hf odometry all unchanged) and only overrides the prior-map switch.
+     The original yaml and launch file are not modified. -->
+	<rosparam command="load" file="$(find fast_lio)/config/mid360.yaml" />
+	<param name="prior_map/use_prior_map" type="bool" value="false" />
+	<param name="prior_map/reloc_log_enable" type="bool" value="false" />
+
+	<param name="feature_extract_enable" type="bool" value="0"/>
+	<param name="point_filter_num" type="int" value="3"/>
+	<param name="max_iteration" type="int" value="3" />
+	<param name="filter_size_surf" type="double" value="0.3" />
+	<param name="filter_size_map" type="double" value="0.3" />
+	<param name="cube_side_length" type="double" value="1000" />
+	<param name="runtime_pos_log_enable" type="bool" value="1" />
+    <node pkg="fast_lio" type="fastlio_mapping" name="laserMapping" output="screen"/>
+</launch>
