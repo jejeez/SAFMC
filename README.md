@@ -12,10 +12,13 @@ packages with the ROS 1 code these drones already fly, copied from `~/aeromaze` 
 | LiDAR drivers, SDKs | `src/livox_ros_driver2`, `src/livox_ros_driver`, `src/Livox-SDK2`, `src/Livox-SDK` | `aeromaze/lidar_ws/src` |
 | Planner, `traj_server`, messages | `src/EGO-Planner-V2` | `aeromaze/planner_ws/src/EGO-Planner-V2` |
 | Controller | `src/px4ctrl` | `aeromaze/planner_ws/src/px4ctrl` |
-| Camera, detector | `src/usb_cam`, `src/marker_detection_ros` | `aeromaze/cam_ws/src` |
+| ArUco detector (the one used) | `utils/aruco_detect.py` | `main`'s `scripts/aruco_detect.py`, ported to ROS 1 |
+| Camera driver, YOLO detector (not used) | `src/usb_cam`, `src/marker_detection_ros` | `aeromaze/cam_ws/src` |
+| Start and stop scripts | `utils/` | written for this stack, CPU layout from aeromaze's `utils/super_setup` |
 
 Nothing outside `~/SAFMC` is used except ROS and system packages: `~/aeromaze` and `~/ros` are not
-touched, and this workspace does not extend them. Not copied: aeromaze's start scripts (`utils/`), MAVROS
+touched, and this workspace does not extend them (`utils/` reads the drone's id from
+`~/ros/drone_config/drone_config.yaml`). Not copied: MAVROS
 (apt `ros-noetic-mavros-msgs` is used; autostart still runs MAVROS from `~/ros`), the prior-map PCDs and
 the KISS-Matcher build output (both gitignored in aeromaze too).
 
@@ -41,21 +44,35 @@ source devel/setup.bash
 
 `livox_ros_driver2/package.xml` must be the ROS 1 one (`package_ROS1.xml`), as it is here.
 
-## Run (bench, props off)
+## Run
 
-Each in its own terminal, after `source ~/SAFMC/swarm_ws/devel/setup.bash`. The aeromaze `lio.sh` also
-pins CPUs and sets real-time priorities; these plain commands do not.
+`utils/` starts each part pinned to its CPU cores with real-time priorities, as aeromaze measured them
+(the map is in `utils/common.sh`), and puts everything back afterwards. The ROS master and MAVROS are not
+started or stopped here: `roslaunch_autostart.service` starts them at boot. Keep the drone still on its
+start spot when starting: FAST-LIO's map origin is where it starts. Logs go to `~/ros_log`.
 
-```bash
-roscore
-roslaunch livox_ros_driver2 msg_MID360.launch
-roslaunch fast_lio mapping_mid360_noprior.launch    # map origin = where it starts; mapping_mid360.launch uses the prior map
-roslaunch fsm_safmc_swarm ego_goals.launch drone_id:=0
-roslaunch fsm_safmc_swarm fsm_safmc.launch drone_id:=0
-```
+| Script | Does |
+|---|---|
+| `autolaunch.sh [bench]` | all of the below in order, stopping at the first failure; `bench` leaves out px4ctrl |
+| `lio.sh` | `perf.sh on`, Livox driver (core 1, FIFO 80), FAST-LIO without the prior map (cores 4-6, FIFO 50) |
+| `cam.sh [options]` | ArUco detector on the camera (core 7): `/aruco/detections` on every frame, also with no tag |
+| `px4.sh` | checks MAVROS is connected to the FCU; moves it to core 3, FIFO 60 |
+| `fsm.sh` | px4ctrl (core 3, FIFO 70); refuses unless FAST-LIO publishes in the FCU frame |
+| `planner.sh` | EGO-Planner in goal mode + traj_server (core 2) |
+| `explore.sh` | `fsm_safmc_swarm` map_node + explorer_node (core 2) |
+| `takeoff.sh [--check]` | pre-flight checks, then px4ctrl takeoff (**arms**) |
+| `execute.sh [norec]` | sends "start" to the explorer and records a bag in `rosbag/` (Ctrl+C stops the recording only) |
+| `hold.sh [start]` | sends "stop" (or "start") to the explorer |
+| `land.sh` | px4ctrl land |
+| `byebye.sh` | stops all of the above, MAVROS back to normal scheduling, `perf.sh off` |
+| `perf.sh on/off` | performance governor, `jetson_clocks`, UDP buffers, no THP, RT budgets, eth0 IRQ on core 0; and back |
+
+Flight: `autolaunch.sh`, `takeoff.sh`, `execute.sh`, `hold.sh`, `land.sh`, `byebye.sh`. Shortcuts: add
+`source ~/SAFMC/swarm_ws/utils/aliases.sh` to `~/.bashrc` (`astart`, `lio`, `cam`, `takeoff`, `execute`,
+`hold`, `land`, `byebye`, ...; `hold`, not `halt`, which would shut the computer down).
 
 FAST-LIO crashes on start if `src/FAST_LIO/Log/` is missing; it is kept in git (empty).
-The exploration layer's README has the bench checklist and the start/stop commands.
+The exploration layer's README has the bench checklist.
 
 ## Changes to the copied code
 
@@ -71,7 +88,12 @@ The exploration layer's README has the bench checklist and the start/stop comman
 All 30 packages build; the 74 tests of `fsm_safmc_swarm` pass. Its `scripts/sim/sitl.sh` (made-up drone,
 own roscore) flew 63 m in 150 s and covered 61 % of the floor through map_node, explorer_node, EGO-Planner
 and this traj_server, the nose following the explorer's heading; with faults (camera silent, stop/start,
-odometry lost) every hold and stop behaved. Not yet run with the real LiDAR, camera or px4ctrl.
+odometry lost) every hold and stop behaved.
+
+`utils/autolaunch.sh bench` with the real LiDAR and camera (no px4ctrl, drone on the floor): every node
+on its cores with its priority (MAVROS too); `/Odometry_hf` 200 Hz, `/aruco/detections` 15 Hz (26 ms and
+40 % of core 7), map 5 Hz; the explorer stays in `WAIT_HOVER` on the floor after "start"; `byebye.sh`
+leaves the system settings as they were. Not yet: a tag in view, px4ctrl, flight.
 
 ## Safety
 
