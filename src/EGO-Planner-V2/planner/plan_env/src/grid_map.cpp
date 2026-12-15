@@ -18,6 +18,27 @@ void GridMap::initMap(ros::NodeHandle &nh) {
 	node_.param("grid_map/enable_virtual_wall", mp_.enable_virtual_walll_, false);
 	node_.param("grid_map/virtual_ceil", mp_.virtual_ceil_, -1.0);
 	node_.param("grid_map/virtual_ground", mp_.virtual_ground_, -1.0);
+	// Flight box, loaded under /safmc by advanced_param_exp.xml.
+	node_.param("/safmc/fence/enable", mp_.enable_fence_, false);
+	if (mp_.enable_fence_)
+	{
+		double sx, sy, ox, oy, margin;
+		if (!(node_.getParam("/safmc/grid/size_x", sx) && node_.getParam("/safmc/grid/size_y", sy) &&
+					node_.getParam("/safmc/grid/origin_x", ox) && node_.getParam("/safmc/grid/origin_y", oy) &&
+					node_.getParam("/safmc/fence/margin", margin)))
+		{
+			ROS_FATAL("[GridMap] fence: /safmc/grid or /safmc/fence/margin is missing");
+			exit(1);
+		}
+		mp_.fence_x_min_ = ox + margin;
+		mp_.fence_x_max_ = ox + sx - margin;
+		mp_.fence_y_min_ = oy + margin;
+		mp_.fence_y_max_ = oy + sy - margin;
+		ROS_INFO("[GridMap] fence ON: x %.2f .. %.2f, y %.2f .. %.2f m", mp_.fence_x_min_, mp_.fence_x_max_,
+						 mp_.fence_y_min_, mp_.fence_y_max_);
+	}
+	else
+		ROS_WARN("[GridMap] fence OFF");
 	node_.param("grid_map/filter_teammates", mp_.filter_teammates_, false);
 	node_.param("grid_map/teammate_filter_radius", mp_.teammate_filter_radius_, 0.8);
 	node_.param("grid_map/teammate_filter_dz", mp_.teammate_filter_dz_, 0.6);
@@ -380,6 +401,10 @@ void GridMap::odomCallback(const nav_msgs::OdometryConstPtr &odom) {
 	md_.camera_pos_(1)	  = cam_T(1, 3);
 	md_.camera_pos_(2)	  = cam_T(2, 3);
 	md_.camera_r_m_		  = cam_T.block<3, 3>(0, 0);
+
+	const double x = odom->pose.pose.position.x, y = odom->pose.pose.position.y;
+	mp_.drone_inside_fence_ = x > mp_.fence_x_min_ + 0.05 && x < mp_.fence_x_max_ - 0.05 &&
+														y > mp_.fence_y_min_ + 0.05 && y < mp_.fence_y_max_ - 0.05;
 
 	md_.has_odom_		= true;
 	md_.last_odom_time_	= ros::Time::now();

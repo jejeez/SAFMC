@@ -22,6 +22,42 @@ int main(int argc, char *argv[])
     Controller controller(param);
     PX4CtrlFSM fsm(param, controller);
 
+    // The flight box (fence.h). A missing setting stops px4ctrl: it must not fly unfenced by mistake.
+    {
+        bool enable = false;
+        double sx, sy, ox, oy, margin;
+        if (!ros::param::get("/safmc/fence/enable", enable))
+        {
+            ROS_FATAL("[fence] /safmc/fence/enable is not set (run_ctrl.launch loads fsm_safmc.yaml)");
+            return 1;
+        }
+        if (enable)
+        {
+            if (!(ros::param::get("/safmc/grid/size_x", sx) && ros::param::get("/safmc/grid/size_y", sy) &&
+                  ros::param::get("/safmc/grid/origin_x", ox) && ros::param::get("/safmc/grid/origin_y", oy) &&
+                  ros::param::get("/safmc/fence/margin", margin)))
+            {
+                ROS_FATAL("[fence] /safmc/grid or /safmc/fence/margin is missing");
+                return 1;
+            }
+            fsm.fence.enabled = true;
+            fsm.fence.x_min = ox + margin;
+            fsm.fence.x_max = ox + sx - margin;
+            fsm.fence.y_min = oy + margin;
+            fsm.fence.y_max = oy + sy - margin;
+            // The start spot (map origin) must be inside: the drone takes off there.
+            if (!(fsm.fence.x_min < 0 && fsm.fence.x_max > 0 && fsm.fence.y_min < 0 && fsm.fence.y_max > 0))
+            {
+                ROS_FATAL("[fence] the box does not contain the start spot (check grid and fence/margin)");
+                return 1;
+            }
+            ROS_INFO("[fence] ON: x %.2f .. %.2f, y %.2f .. %.2f m", fsm.fence.x_min, fsm.fence.x_max,
+                     fsm.fence.y_min, fsm.fence.y_max);
+        }
+        else
+            ROS_WARN("[fence] OFF (fence/enable is false)");
+    }
+
     ros::Subscriber state_sub =
         nh.subscribe<mavros_msgs::State>("/mavros/state",
                                          10,

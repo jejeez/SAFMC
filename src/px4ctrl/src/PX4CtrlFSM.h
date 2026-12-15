@@ -11,6 +11,7 @@
 #include <mavros_msgs/CommandBool.h>
 
 #include "input.h"
+#include "fence.h"
 // #include "ThrustCurve.h"
 #include "controller.h"
 
@@ -28,6 +29,8 @@ struct AutoTakeoffLand_t
 class PX4CtrlFSM
 {
 public:
+	Fence fence; // set by px4ctrl_node from /safmc (fence.h)
+
 	Parameter_t &param;
 
 	RC_Data_t rc_data;

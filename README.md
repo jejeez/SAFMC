@@ -74,6 +74,24 @@ Flight: `autolaunch.sh`, `takeoff.sh`, `execute.sh`, `hold.sh`, `land.sh`, `byeb
 FAST-LIO crashes on start if `src/FAST_LIO/Log/` is missing; it is kept in git (empty).
 The exploration layer's README has the bench checklist.
 
+## Flight box (fence)
+
+No target is outside the explorer's grid pulled in by `fence/margin` (`grid` and `fence` in
+`src/fsm_safmc_swarm/config/fsm_safmc.yaml`; default 18 x 18 m with 0.5 m, so x and y in -8.5 .. 8.5 m from
+the start spot). Read at start by all three; restart them to apply a change.
+
+- **px4ctrl** (`src/fence.h`) limits every target, from the planner, the RC in hover, takeoff or landing. A
+  drone already outside is led back in 0.3 m steps. It does not start if the settings are missing.
+- **EGO-Planner** treats the box's sides as walls (`grid_map`): a goal outside it is not flown. The walls are off while the drone
+  itself is outside (or within 5 cm of a side), so that it can plan back in.
+- **explorer_node** picks no goal or route within the margin.
+
+It limits targets, not the drone: overshoot, wind, a fault or odometry drift (the box is in FAST-LIO's
+frame) can still carry it past, and in a manual flight mode nothing limits it. Only a net stops that.
+
+**The preset route in `ego_exp.launch` goes to x = 17 m and does not fit in the default box.** For it,
+enlarge `grid` or set `fence/enable: false`.
+
 ## Changes to the copied code
 
 - `src/EGO-Planner-V2/planner/plan_manage/src/traj_server.cpp`: the external heading input and position
@@ -82,6 +100,9 @@ The exploration layer's README has the bench checklist.
 - Build fixes, because MAVROS source is not in this workspace and one `catkin build` has to do: px4ctrl
   finds `mavros_msgs` (all it includes) instead of `mavros`, and `EIGEN3_INCLUDE_DIR` (its
   `EIGEN_INCLUDE_DIRS` was never set); `odom_visualization` declares its `quadrotor_msgs` dependency.
+
+- The flight box: `px4ctrl/src/fence.h` and its use, walls in EGO's `grid_map`, the settings loaded by
+  `run_ctrl.launch` and `advanced_param_exp.xml` (both now need `fsm_safmc_swarm` in the workspace).
 
 ## Checked on drone0 (2026-12-15)
 

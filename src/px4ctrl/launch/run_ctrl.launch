@@ -1,5 +1,8 @@
 <launch>
 
+	<!-- the flight box (src/fence.h): the explorer's grid and fence/margin -->
+	<rosparam command="load" file="$(find fsm_safmc_swarm)/config/fsm_safmc.yaml" ns="/safmc"/>
+
 	<node pkg="px4ctrl" type="px4ctrl_node" name="px4ctrl" output="screen">
         	<!-- <remap from="~odom" to="/vicon_imu_ekf_odom" /> -->
 			<!-- <remap from="~odom" to="/mavros/local_position/odom" /> -->

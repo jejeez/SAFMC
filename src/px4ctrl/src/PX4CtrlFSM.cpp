@@ -321,6 +321,10 @@ void PX4CtrlFSM::process()
 		break;
 	}
 
+	// The flight box: every target, from the planner, the RC or takeoff / landing, passes here.
+	if (fence.clamp(odom_data.p, des.p, des.v, des.a, des.j))
+		ROS_WARN_THROTTLE(1.0, "[fence] target held inside the box (drone at %.2f, %.2f)", odom_data.p(0), odom_data.p(1));
+
 	// STEP2: solve and update new control commands
 	if (rotor_low_speed_during_land) // used at the start of auto takeoff
 	{
@@ -618,6 +622,7 @@ void PX4CtrlFSM::set_hov_with_rc()
     // 3. 积分更新虚拟状态 (欧拉积分)
     filter_v += filter_a * dt;
     filter_p += filter_v * dt;
+    fence.clamp(odom_data.p, filter_p, filter_v, filter_a, target_vel);
     
     // 处理 Yaw (Yaw通常不需要二阶，一阶或者直接积分就够了)
     double yaw_rate = rc_data.ch[3] * param.max_manual_vel * (param.rc_reverse.yaw ? 1 : -1);

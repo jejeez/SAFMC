@@ -48,6 +48,10 @@ struct MappingParameters
   int pose_type_;
   bool enable_virtual_walll_;
   double virtual_ceil_, virtual_ground_;
+  // Flight box (walls in x and y): fsm_safmc_swarm's grid pulled in by fence/margin, map frame.
+  bool enable_fence_{false};
+  bool drone_inside_fence_{true};  // walls only then: a drone outside must be able to plan back in
+  double fence_x_min_, fence_x_max_, fence_y_min_, fence_y_max_;
 
   /* teammate filtering (off by default): a teammate is never a wall.
      1. LiDAR points within teammate_filter_radius_ (horizontal) and +-teammate_filter_dz_ (vertical)
@@ -171,6 +175,11 @@ public:
   void initMap(ros::NodeHandle &nh);
   inline int getOccupancy(Eigen::Vector3d pos);
   inline int getInflateOccupancy(Eigen::Vector3d pos);
+  inline bool isOutsideFence(const Eigen::Vector3d &pos) const
+  {
+    return mp_.enable_fence_ && mp_.drone_inside_fence_ && (pos(0) <= mp_.fence_x_min_ || pos(0) >= mp_.fence_x_max_ ||
+                                 pos(1) <= mp_.fence_y_min_ || pos(1) >= mp_.fence_y_max_);
+  }
   inline double getResolution();
   bool getOdomDepthTimeout() { return md_.flag_depth_odom_timeout_; }
   // Teammate filter: q(t) must return the teammates' positions (world frame) at ROS time t, or an
@@ -424,6 +433,9 @@ inline Eigen::Vector3i GridMap::infBufIdx2GlobalIdx(size_t address)
 
 inline int GridMap::getOccupancy(Eigen::Vector3d pos)
 {
+  if (isOutsideFence(pos))
+    return -1;
+
   if (!isInBuf(pos))
     return 0;
 
@@ -435,6 +447,9 @@ inline int GridMap::getOccupancy(Eigen::Vector3d pos)
 
 inline int GridMap::getInflateOccupancy(Eigen::Vector3d pos)
 {
+  if (isOutsideFence(pos))
+    return -1;
+
   if (!isInInfBuf(pos))
     return 0;
 

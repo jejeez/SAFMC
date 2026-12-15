@@ -1,4 +1,6 @@
 <launch>
+  <!-- the flight box: the explorer's grid and fence/margin (walls in grid_map) -->
+  <rosparam command="load" file="$(find fsm_safmc_swarm)/config/fsm_safmc.yaml" ns="/safmc"/>
     <arg name="map_size_x_"/>
     <arg name="map_size_y_"/>
     <arg name="map_size_z_"/>
