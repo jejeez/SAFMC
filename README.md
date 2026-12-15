@@ -74,6 +74,25 @@ Flight: `autolaunch.sh`, `takeoff.sh`, `execute.sh`, `hold.sh`, `land.sh`, `byeb
 FAST-LIO crashes on start if `src/FAST_LIO/Log/` is missing; it is kept in git (empty).
 The exploration layer's README has the bench checklist.
 
+## Yaw sweep flight test
+
+3 m straight ahead at 0.3 m/s while the heading sweeps +-30 deg (peak 20 deg/s), flown the way a
+mission is (EGO-Planner, `traj_server`, px4ctrl). Clear space: 4 m ahead, 1 m either side.
+Hover switch HIGH before `fsm.sh`; command switch HIGH before takeoff; sticks centred.
+
+```bash
+utils/px4.sh
+utils/lio.sh                      # drone still for 60 s
+utils/fsm.sh
+MAX_VEL=0.3 utils/planner.sh      # not explore.sh
+utils/takeoff.sh --test           # ARMS, climbs to 0.5 m
+utils/yawtest.sh
+utils/land.sh
+```
+
+Stop: command switch down (hover), hover switch down (manual), or Ctrl+C in `yawtest.sh`. Each stops
+the test by shutting the planner down; run `planner.sh` again afterwards. Bags are in `rosbag/`.
+
 ## Flight box (fence)
 
 No target is outside the explorer's grid pulled in by `fence/margin` (`grid` and `fence` in
