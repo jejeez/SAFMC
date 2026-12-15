@@ -74,6 +74,20 @@ Flight: `autolaunch.sh`, `takeoff.sh`, `execute.sh`, `hold.sh`, `land.sh`, `byeb
 FAST-LIO crashes on start if `src/FAST_LIO/Log/` is missing; it is kept in git (empty).
 The exploration layer's README has the bench checklist.
 
+## Exploration test flight
+
+Lands by itself at 95 % covered or 5 minutes after "start" (also on explorer DONE, battery below
+21.0 V, no /position_cmd for 2.5 s, explorer FAULT). If the pilot flips an RC switch it stops
+exploring and does not land. Tags the detector reads go to `rosbag/explore_d<id>_<time>_tags.csv`.
+The grid in `fsm_safmc.yaml` must match the arena (cells beyond a wall can never be covered).
+
+```bash
+utils/px4.sh; utils/lio.sh; utils/cam.sh; utils/fsm.sh; utils/planner.sh; utils/explore.sh
+utils/record.sh --raw       # own terminal
+utils/takeoff.sh
+utils/explore_test.sh       # --check first; --minutes, --coverage, --min-volt
+```
+
 ## Yaw sweep flight test
 
 3 m straight ahead at 0.3 m/s while the heading sweeps +-30 deg (peak 20 deg/s), flown the way a

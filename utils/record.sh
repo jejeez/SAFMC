@@ -8,7 +8,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh" || exit 1
 need_master record || exit 1
 TOPICS="/Odometry /Odometry_hf /cloud_registered /position_cmd /fsm_safmc/yaw_ref /move_base_simple/goal
     /px4ctrl/takeoff_land /debugPx4ctrl /mavros/setpoint_raw/attitude /mavros/imu/data /mavros/state
-    /mavros/rc/in /mavros/battery /aruco/detections /rosout_agg"
+    /mavros/rc/in /mavros/battery /aruco/detections /rosout_agg
+    /fsm/explorer_state /fsm/local_map /fsm/seen_map /fsm_safmc/command"
 case $1 in
     "") ;;
     --raw) TOPICS="$TOPICS /livox/lidar /livox/imu" ;;
