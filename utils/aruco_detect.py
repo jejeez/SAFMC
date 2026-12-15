@@ -23,6 +23,9 @@ optional CSV log (--log), optional ROS topics (--ros):
   /aruco/detections  std_msgs/String  JSON {"t", "ids", "markers": [{"id", "c": [u,v], "corners",
                                             "pose": [x,y,z,rx,ry,rz] (only with --size)}]}
   /aruco/pose        geometry_msgs/PoseStamped  first/closest marker, camera frame (only with --size)
+  /aruco/image/compressed  sensor_msgs/CompressedImage  the camera's own JPEG frames, untouched (no
+                     decode, no re-encode), at most --img-rate per second and ONLY while something
+                     subscribes (record.sh does): no cost otherwise
 Pixel coordinates are always in the full --width x --height image, whatever --scale is.
 """
 import argparse, json, os, sys, time
@@ -57,6 +60,8 @@ def parse():
     a.add_argument("--ros", action="store_true", help="publish ROS topics (ROS 1)")
     a.add_argument("--log", default="", help="CSV log path (t,id,u,v[,x,y,z])")
     a.add_argument("--record", default="", help="also save raw MJPEG frames to this .mjpg file")
+    a.add_argument("--img-rate", type=float, default=10.0, help="max /aruco/image/compressed frames per second, "
+                   "published only while it has a subscriber (--ros; 0 = never)")
     a.add_argument("--stats", type=float, default=5.0, help="stats line period, s (0 = off)")
     a.add_argument("--quiet", action="store_true", help="no per-change detection lines")
     return a.parse_args()
@@ -110,7 +115,7 @@ def main():
     half = o.size / 2.0
     obj = np.array([[-half, half, 0], [half, half, 0], [half, -half, 0], [-half, -half, 0]], dtype=np.float32)
 
-    pub = pose_pub = node = None
+    pub = pose_pub = node = img_pub = None
     if o.ros:
         import rospy
         from std_msgs.msg import String
@@ -122,6 +127,9 @@ def main():
         pub = rospy.Publisher("/aruco/detections", String, queue_size=10)
         if K is not None:
             pose_pub = rospy.Publisher("/aruco/pose", PoseStamped, queue_size=10)
+        if o.img_rate > 0:
+            from sensor_msgs.msg import CompressedImage
+            img_pub = rospy.Publisher("/aruco/image/compressed", CompressedImage, queue_size=2)
 
     logf = open(o.log, "a", buffering=1) if o.log else None
     if logf and logf.tell() == 0:
@@ -130,7 +138,8 @@ def main():
 
     cap = None
     period = 1.0 / o.rate if o.rate > 0 else 0.0
-    next_t = 0.0
+    next_t = next_img = 0.0
+    img_period = 1.0 / o.img_rate if o.img_rate > 0 else 0.0
     last_ids = None
     n_grab = n_det = 0
     t_det = 0.0
@@ -157,13 +166,21 @@ def main():
             n_grab += 1
             now = time.monotonic()
             want = now >= next_t
-            if not (want or recf):
+            want_img = img_pub is not None and now >= next_img and img_pub.get_num_connections() > 0
+            if not (want or recf or want_img):
                 continue
             ok, buf = cap.retrieve()
             if not ok:
                 continue
             if recf:
                 recf.write(buf.tobytes())
+            if want_img and (buf.ndim == 1 or buf.shape[0] == 1):     # raw JPEG bytes only
+                from sensor_msgs.msg import CompressedImage
+                msg = CompressedImage(format="jpeg", data=buf.tobytes())
+                msg.header.stamp = node.Time.now()
+                msg.header.frame_id = "camera"
+                img_pub.publish(msg)
+                next_img = max(next_img + img_period, now)
             if not want:
                 continue
             next_t = max(next_t + period, now) if period else now
