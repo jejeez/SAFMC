@@ -85,6 +85,7 @@ utils/px4.sh
 utils/lio.sh                      # drone still for 60 s
 utils/fsm.sh
 MAX_VEL=0.3 utils/planner.sh      # not explore.sh
+utils/record.sh                   # own terminal: whole-flight bag, Ctrl+C after landing
 utils/takeoff.sh --test           # ARMS, climbs to 0.5 m
 utils/yawtest.sh
 utils/land.sh

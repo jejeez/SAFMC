@@ -9,7 +9,7 @@ Q=0; [ "$1" = "--quiet" ] && Q=1
 say() { [ $Q = 1 ] || echo "$@"; }
 
 say "-> Stopping the flight recorder..."
-kill_nodes $(master_up && rosnode list 2>/dev/null | grep -E '^/exec_rec_')
+kill_nodes $(master_up && rosnode list 2>/dev/null | grep -E '^/(exec_rec_|flight_rec)')
 say "-> Stopping px4ctrl, the explorer and EGO-Planner..."
 "$U/fsm.sh" stop > /dev/null
 "$U/explore.sh" stop > /dev/null
