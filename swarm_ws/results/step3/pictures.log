@@ -1,0 +1,15 @@
+arena 0 min_gain 10 face forward: finished True at 390.3 s, 99.99 %; never covered 2.2 m2, of which counted 0.0 and not counted 2.2 (not counted total 13.5)
+arena 2 min_gain 10 face forward: finished True at 417.6 s, 99.99 %; never covered 2.0 m2, of which counted 0.0 and not counted 1.9 (not counted total 13.3)
+arena 0 min_gain 10 look-ahead: finished True at 322.7 s, 99.98 %; never covered 2.6 m2, of which counted 0.1 and not counted 2.5 (not counted total 13.5)
+/home/swarm/swarm_ws/results/step3/step3_compare_seed0.png
+arena 2 min_gain 10 look-ahead: finished True at 344.2 s, 99.95 %; never covered 2.5 m2, of which counted 0.1 and not counted 2.4 (not counted total 13.3)
+/home/swarm/swarm_ws/results/step3/step3_compare_seed2.png
+arena 3 min_gain 30 face forward: finished True at 278.9 s, 99.61 %; never covered 5.0 m2, of which counted 1.2 and not counted 3.8 (not counted total 13.3)
+arena 4 min_gain 30 face forward: finished True at 301.7 s, 99.70 %; never covered 5.1 m2, of which counted 0.9 and not counted 4.2 (not counted total 13.4)
+arena 3 min_gain 30 look-ahead: finished True at 267.1 s, 99.86 %; never covered 4.5 m2, of which counted 0.4 and not counted 4.1 (not counted total 13.3)
+/home/swarm/swarm_ws/results/step3/step3_compare_seed3.png
+arena 4 min_gain 30 look-ahead: finished True at 268.0 s, 99.69 %; never covered 4.5 m2, of which counted 0.9 and not counted 3.6 (not counted total 13.4)
+/home/swarm/swarm_ws/results/step3/step3_compare_seed4.png
+arena 5 min_gain 30 face forward: finished True at 261.7 s, 99.48 %; never covered 6.5 m2, of which counted 1.6 and not counted 4.9 (not counted total 13.7)
+arena 5 min_gain 30 look-ahead: finished True at 268.3 s, 99.75 %; never covered 4.5 m2, of which counted 0.8 and not counted 3.8 (not counted total 13.7)
+/home/swarm/swarm_ws/results/step3/step3_compare_seed5.png

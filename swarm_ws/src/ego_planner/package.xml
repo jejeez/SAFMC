@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>ego_planner</name>
+  <version>0.0.1</version>
+  <description>ROS 2 (Jazzy) port of the aeromaze EGO-Planner-V2 (plan_env, path_searching, traj_opt, traj_utils, plan_manage), single package.</description>
+  <maintainer email="swarm@example.com">swarm</maintainer>
+  <license>GPLv3</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>ros1_compat</depend>
+  <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>visualization_msgs</depend>
+  <depend>mavros_msgs</depend>
+  <depend>quadrotor_msgs</depend>
+  <depend>traj_utils</depend>
+  <depend>pcl_conversions</depend>
+  <depend>eigen</depend>
+  <depend>boost</depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

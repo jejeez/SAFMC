@@ -1,0 +1,20 @@
+2 runs to do
+1/2 gain10 arena 2 1 min, 77.4'C
+2/2 look-gain10 arena 2 1 min, 78.5'C
+Medians over arenas. Times in seconds, paths in metres. "99% in" = arenas that reached 99 %.
+setup              arenas 99% in     t95     t99  path99 finished   t end    path  switch  blackl  shifts   close
+gain10                  2      2     194     257     195        2     404     316      38       0       1       0
+look-gain10             2      2     174     218     169        2     333     264      32       0       0       0
+6 runs to do
+1/6 gain30 arena 3 1 min, 84.5'C
+2/6 look-gain30 arena 3 1 min, 83.4'C
+3/6 gain30 arena 4 2 min, 83.4'C
+4/6 look-gain30 arena 4 2 min, 83.4'C
+5/6 gain30 arena 5 3 min, 84.0'C
+6/6 look-gain30 arena 5 3 min, 81.8'C
+Medians over arenas. Times in seconds, paths in metres. "99% in" = arenas that reached 99 %.
+setup              arenas 99% in     t95     t99  path99 finished   t end    path  switch  blackl  shifts   close
+gain10                  2      2     194     257     195        2     404     316      38       0       1       0
+look-gain10             2      2     174     218     169        2     333     264      32       0       0       0
+gain30                  3      3     185     244     183        3     279     231      32       0       0       0
+look-gain30             3      3     172     228     177        3     268     211      29       0       0       0
